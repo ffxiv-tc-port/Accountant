@@ -60,33 +60,48 @@ internal partial class AddonWatcherBase
         }
     }
 
+    // Dalamud's SendMessage does not catch subscriber exceptions, so this handler never throws (same once-per-kind logging as
+    // the hook detours). Texts are read before ShouldReport so a failed read is not recorded as reported.
     private unsafe void OnSndCallbackFired(string addonName, int index, bool updateState)
     {
-        var addon = _gui.GetAddonByName(addonName, 1).Address;
-        if (addon == nint.Zero || !ShouldReport(addon, index))
-            return;
-
-        if (addonName == "SelectString")
+        try
         {
-            var info = (SelectStringInfo)addon;
-            if (index >= 0 && index < info.Count)
+            var addon = _gui.GetAddonByName(addonName, 1).Address;
+            if (addon == nint.Zero)
+                return;
+
+            if (addonName == "SelectString")
             {
+                var info = (SelectStringInfo)addon;
+                if (index < 0 || index >= info.Count)
+                    return;
+
                 var itemText        = info.ItemText(index);
                 var descriptionText = info.Description;
+                if (!ShouldReport(addon, index))
+                    return;
+
                 _log.Verbose("[SND IPC] String {ButtonText} ({Which}) selected on 0x{SelectStringPtr:X} with description {Description}.",
                     itemText, index, (ulong)addon, descriptionText);
-                StringSelected!.Invoke(addon, index, itemText, descriptionText);
+                StringSelected?.Invoke(addon, index, itemText, descriptionText);
+            }
+            else if (addonName == "SelectYesno" && (index == SelectYesNoInfo.YesButtonId || index == SelectYesNoInfo.NoButtonId))
+            {
+                var info            = (SelectYesNoInfo)addon;
+                var yesOrNo         = index == SelectYesNoInfo.YesButtonId;
+                var buttonText      = yesOrNo ? info.YesText : info.NoText;
+                var descriptionText = info.Description;
+                if (!ShouldReport(addon, index))
+                    return;
+
+                _log.Verbose("[SND IPC] {YesOrNo}-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.",
+                    yesOrNo ? "Yes" : "No", buttonText, (ulong)addon, descriptionText);
+                YesnoSelected?.Invoke(addon, yesOrNo, buttonText, descriptionText);
             }
         }
-        else if (addonName == "SelectYesno" && (index == SelectYesNoInfo.YesButtonId || index == SelectYesNoInfo.NoButtonId))
+        catch (Exception e)
         {
-            var info            = (SelectYesNoInfo)addon;
-            var yesOrNo         = index == SelectYesNoInfo.YesButtonId;
-            var buttonText      = yesOrNo ? info.YesText : info.NoText;
-            var descriptionText = info.Description;
-            _log.Verbose("[SND IPC] {YesOrNo}-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.",
-                yesOrNo ? "Yes" : "No", buttonText, (ulong)addon, descriptionText);
-            YesnoSelected!.Invoke(addon, yesOrNo, buttonText, descriptionText);
+            LogDispatchFailureOnce("SomethingNeedDoing.CallbackFired", e);
         }
     }
 }

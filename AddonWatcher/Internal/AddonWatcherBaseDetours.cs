@@ -12,71 +12,6 @@ namespace AddonWatcher.Internal;
 
 internal partial class AddonWatcherBase
 {
-    // OnSetup 的第三個參數是 AtkValue 陣列：[0] 說明、[1] 是、[2] 否；不是字串型別或不在陣列裡就當空字串。
-    private static unsafe SeString AtkValueText(IntPtr values, int count, int index)
-    {
-        if (values == IntPtr.Zero || index >= count)
-            return SeString.Empty;
-
-        var value = (AtkValue*)values + index;
-        if (value->Type is not (AtkValueType.String or AtkValueType.ManagedString or AtkValueType.String8) || !value->String.HasValue)
-            return SeString.Empty;
-
-        return Dalamud.Memory.MemoryHelper.ReadSeStringNullTerminated((IntPtr)value->String.Value);
-    }
-
-    private void SelectYesnoOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        SelectYesnoSetupHook!.OriginalDisposeSafe(unit, _, data);
-        try
-        {
-            var description = AtkValueText(data, _, 0);
-            var yes         = AtkValueText(data, _, 1);
-            var no          = AtkValueText(data, _, 2);
-            _log.Verbose("SelectYesno 0x{SelectYesnoPtr:X} setup with description {Description} and options {YesOption}/{NoOption}.",
-                (ulong)unit, description, yes, no);
-            SelectYesnoSetup?.Invoke(unit, description, yes, no);
-        }
-        catch (Exception e)
-        {
-            LogDispatchFailureOnce("SelectYesnoSetup", e);
-        }
-    }
-
-    private void SelectStringOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        SelectStringSetupHook!.OriginalDisposeSafe(unit, _, data);
-        try
-        {
-            var ptr         = (SelectStringInfo)unit;
-            var description = ptr.Description;
-            var options     = Enumerable.Range(0, ptr.Count).Select(i => ptr.ItemText(i)).ToArray();
-            _log.Verbose("SelectString 0x{SelectStringPtr:X} setup with description {Description} and {OptionCount} options.", (ulong)unit,
-                description, options.Length);
-            SelectStringSetup?.Invoke(unit, description, options);
-        }
-        catch (Exception e)
-        {
-            LogDispatchFailureOnce("SelectStringSetup", e);
-        }
-    }
-
-    private void JournalResultOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        JournalResultSetupHook!.OriginalDisposeSafe(unit, _, data);
-        try
-        {
-            var ptr       = (JournalResultInfo)unit;
-            var questName = ptr.QuestName;
-            _log.Verbose("JournalResult 0x{JournalResultPtr:X} setup for quest {QuestName}.", (ulong)unit, questName);
-            JournalResultSetup?.Invoke(unit, questName);
-        }
-        catch (Exception e)
-        {
-            LogDispatchFailureOnce("JournalResultSetup", e);
-        }
-    }
-
     private void LotteryWeeklyRewardListOnSetupDetour(IntPtr unit, int _, IntPtr data)
     {
         LotteryWeeklyRewardListSetupHook!.OriginalDisposeSafe(unit, _, data);
@@ -91,36 +26,32 @@ internal partial class AddonWatcherBase
         }
     }
 
+    // 原函式之前只讀文字、組好要延後送出的事件；這段整個包在 try 裡，擲例外也照樣呼叫原函式（受管理例外穿出 detour＝遊戲結束）。
+    // ShouldReport 會記下去重狀態，所以文字都讀到之後才呼叫，讀取失敗的那一筆不會被當成已回報。
     private void SelectYesNoEventDetour(IntPtr atkUnit, EventType eventType, int which, IntPtr source, IntPtr data)
     {
-        // Captures text up front but defers logging/event dispatch until after Original() -
-        // the addon's own event handling must return promptly.
         Action? deferred = null;
 
-        if (eventType == EventType.Change)
+        if (eventType == EventType.Change && which is SelectYesNoInfo.YesButtonId or SelectYesNoInfo.NoButtonId)
         {
-            var ptr             = (SelectYesNoInfo)atkUnit;
-            var descriptionText = ptr.Description;
-            switch (which)
+            try
             {
-                case SelectYesNoInfo.YesButtonId when ShouldReport(atkUnit, which):
-                    var yesText = ptr.YesText;
+                var ptr             = (SelectYesNoInfo)atkUnit;
+                var descriptionText = ptr.Description;
+                var yesOrNo         = which == SelectYesNoInfo.YesButtonId;
+                var buttonText      = yesOrNo ? ptr.YesText : ptr.NoText;
+                if (ShouldReport(atkUnit, which))
                     deferred = () =>
                     {
-                        _log.Verbose("Yes-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.", yesText,
-                            (ulong)atkUnit, descriptionText);
-                        YesnoSelected!.Invoke(atkUnit, true, yesText, descriptionText);
+                        _log.Verbose("{YesOrNo}-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.",
+                            yesOrNo ? "Yes" : "No", buttonText, (ulong)atkUnit, descriptionText);
+                        YesnoSelected?.Invoke(atkUnit, yesOrNo, buttonText, descriptionText);
                     };
-                    break;
-                case SelectYesNoInfo.NoButtonId when ShouldReport(atkUnit, which):
-                    var noText = ptr.NoText;
-                    deferred = () =>
-                    {
-                        _log.Verbose("No-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.", noText,
-                            (ulong)atkUnit, descriptionText);
-                        YesnoSelected!.Invoke(atkUnit, false, noText, descriptionText);
-                    };
-                    break;
+            }
+            catch (Exception e)
+            {
+                deferred = null;
+                LogDispatchFailureOnce("SelectYesno (reading)", e);
             }
         }
 
@@ -161,20 +92,29 @@ internal partial class AddonWatcherBase
 
         if (eventType == EventType.ListIndexChange && data != IntPtr.Zero)
         {
-            var owner = ((PopupMenu*)atkUnit)->Owner;
-            var idx = (byte)((AtkEventData*)data)->ListItemData.SelectedIndex;
-            if (owner != null && SelectStringName.EqualsNullTerminated(owner->Name) && ShouldReport((IntPtr)owner, idx))
+            try
             {
-                var ptr              = (IntPtr)owner;
-                var selectStringInfo = (SelectStringInfo) ptr;
-                var descriptionText  = selectStringInfo.Description;
-                var itemText         = selectStringInfo.ItemText(idx);
-                deferred = () =>
+                var owner = ((PopupMenu*)atkUnit)->Owner;
+                var idx   = (byte)((AtkEventData*)data)->ListItemData.SelectedIndex;
+                if (owner != null && SelectStringName.EqualsNullTerminated(owner->Name))
                 {
-                    _log.Verbose("String {ButtonText} ({Which}) selected on 0x{SelectStringPtr:X} with description {Description}.", itemText,
-                        which, (ulong)ptr, descriptionText);
-                    StringSelected!.Invoke(ptr, idx, itemText, descriptionText);
-                };
+                    var ptr              = (IntPtr)owner;
+                    var selectStringInfo = (SelectStringInfo) ptr;
+                    var descriptionText  = selectStringInfo.Description;
+                    var itemText         = selectStringInfo.ItemText(idx);
+                    if (ShouldReport(ptr, idx))
+                        deferred = () =>
+                        {
+                            _log.Verbose("String {ButtonText} ({Which}) selected on 0x{SelectStringPtr:X} with description {Description}.", itemText,
+                                which, (ulong)ptr, descriptionText);
+                            StringSelected?.Invoke(ptr, idx, itemText, descriptionText);
+                        };
+                }
+            }
+            catch (Exception e)
+            {
+                deferred = null;
+                LogDispatchFailureOnce("SelectString (reading)", e);
             }
         }
 

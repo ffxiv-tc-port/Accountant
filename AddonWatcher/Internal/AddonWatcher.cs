@@ -51,15 +51,6 @@ internal class AddonWatcher : IAddonWatcher
     public void SubscribeStringSelected(ReceiveSelectStringDelegate del)
         => Base.SubscribeStringSelected(del);
 
-    public void SubscribeSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.SubscribeSelectStringSetup(del);
-
-    public void SubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.SubscribeSelectYesnoSetup(del);
-
-    public void SubscribeJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.SubscribeJournalResultSetup(del);
-
     public void SubscribeLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.SubscribeLotteryWeeklyRewardListSetup(del);
 
@@ -73,15 +64,6 @@ internal class AddonWatcher : IAddonWatcher
     public void UnsubscribeStringSelected(ReceiveSelectStringDelegate del)
         => Base.UnsubscribeStringSelected(del);
 
-    public void UnsubscribeSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.UnsubscribeSelectStringSetup(del);
-
-    public void UnsubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.UnsubscribeSelectYesnoSetup(del);
-
-    public void UnsubscribeJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.UnsubscribeJournalResultSetup(del);
-
     public void UnsubscribeLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.UnsubscribeLotteryWeeklyRewardListSetup(del);
 
@@ -94,15 +76,6 @@ internal class AddonWatcher : IAddonWatcher
 
     public void SubscribeOnceStringSelected(ReceiveSelectStringDelegate del)
         => Base.SubscribeOnceStringSelected(del);
-
-    public void SubscribeOnceSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.SubscribeOnceSelectStringSetup(del);
-
-    public void SubscribeOnceSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.SubscribeOnceSelectYesnoSetup(del);
-
-    public void SubscribeOnceJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.SubscribeOnceJournalResultSetup(del);
 
     public void SubscribeOnceLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.SubscribeOnceLotteryWeeklyRewardListSetup(del);
