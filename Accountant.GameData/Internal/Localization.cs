@@ -128,16 +128,37 @@ internal static class Localization
 
     private static readonly Regex JumboTextZh = new(@"購買(?<ticket>\d{4})號", RegexOptions.Compiled | RegexOptions.ExplicitCapture);
 
-    public static void Initialize(IPluginLog log, IDataManager data)
+    // 只跑一次（同一個插件載入期間遊戲表不會變，失敗的區段不重試）。每個讀表的區段各自接例外，
+    // 失敗只停用那一段字串，交給 onFailure 記錄；沒讀到的字串在使用時 LocalizationDict.Get 會擲例外。
+    public static void Initialize(IPluginLog log, IDataManager data, System.Action<string, Exception> onFailure)
     {
         if (_initialized)
             return;
 
         _initialized = true;
-        var territories    = data.Excel.GetSheet<TerritoryType>();
-        var names          = data.Excel.GetSheet<PlaceName>();
-        var addon          = data.Excel.GetSheet<Addon>();
-        var goldSaucerTalk = data.Excel.GetSheet<RawRow>(data.Language.ToLumina(), "goldsaucertalk");
+        Try(onFailure, "住宅區名稱（TerritoryType／PlaceName 表）：住宅區名稱顯示不出來", () => RegisterHousingZones(data));
+        RegisterFixedNames(data);
+        Try(onFailure, "潛水艇與僱員名稱（Addon 表）：這兩個名稱顯示不出來", () => RegisterAddonNames(data));
+        Try(onFailure, "仙人微彩、仙人仙彩的購買確認文字（GoldSaucerTalk／Addon 表）：仙人微彩、仙人仙彩計時器不更新", () => RegisterCactpot(data));
+        Try(onFailure, "作物操作文字（花盆與園圃的選單表）：作物計時器不更新", () => SetCropCommands(log, data));
+    }
+
+    private static void Try(System.Action<string, Exception> onFailure, string what, System.Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            onFailure(what, ex);
+        }
+    }
+
+    private static void RegisterHousingZones(IDataManager data)
+    {
+        var territories = data.Excel.GetSheet<TerritoryType>();
+        var names       = data.Excel.GetSheet<PlaceName>();
 
         var territory = territories.GetRow((uint)HousingZone.Mist);
         var name      = names.GetRow(territory.PlaceName.RowId);
@@ -158,7 +179,10 @@ internal static class Localization
         territory = territories.GetRow((uint)HousingZone.Empyreum);
         name      = names.GetRow(territory.PlaceName.RowId);
         LocalizationDict<StringId>.Register(StringId.Empyreum, name.Name.ExtractText());
+    }
 
+    private static void RegisterFixedNames(IDataManager data)
+    {
         LocalizationDict<StringId>.RegisterName(StringId.Unknown, data.Language, "Unknown", "不明", "Unbekannt", "Inconnu", "不明");
 
         LocalizationDict<StringId>.RegisterName(StringId.CropPatch, data.Language, "Patch",      "畑",     "Beet",       "Potager", "圃");
@@ -176,19 +200,27 @@ internal static class Localization
         LocalizationDict<StringId>.RegisterName(StringId.Retainers, data.Language, "Retainers", "リテイナー", "Gehilfen",      "Servants", "僱員");
 
         LocalizationDict<StringId>.RegisterName(StringId.Airship, data.Language, "Airship", "飛行船", "Luftschiff", "Aéronef", "飛空艇");
+        LocalizationDict<StringId>.Register(StringId.WheelFilter,
+            StringParser.FromRegex(data.Language, WheelTextEn, WheelTextFr, WheelTextJp, WheelTextDe, WheelTextZh, "wheel"));
+        LocalizationDict<StringId>.Register(StringId.FilterJumboCactpotTicket,
+            StringParser.FromRegex(data.Language, JumboTextEn, JumboTextFr, JumboTextJp, JumboTextDe, JumboTextZh, "ticket"));
+    }
+
+    private static void RegisterAddonNames(IDataManager data)
+    {
+        var addon = data.Excel.GetSheet<Addon>();
         LocalizationDict<StringId>.Register(StringId.Submersible,
             addon.GetRow(data.Language == ClientLanguage.Japanese ? 6881u : 6888u).Text.ExtractText());
         LocalizationDict<StringId>.Register(StringId.Retainer, addon.GetRow(6163).Text.ExtractText());
+    }
 
-        LocalizationDict<StringId>.Register(StringId.WheelFilter,
-            StringParser.FromRegex(data.Language, WheelTextEn, WheelTextFr, WheelTextJp, WheelTextDe, WheelTextZh, "wheel"));
-
+    private static void RegisterCactpot(IDataManager data)
+    {
+        var addon          = data.Excel.GetSheet<Addon>();
+        var goldSaucerTalk = data.Excel.GetSheet<RawRow>(data.Language.ToLumina(), "goldsaucertalk");
         LocalizationDict<StringId>.Register(StringId.BuyMiniCactpotTicket,
             new StringMatcherLetters(goldSaucerTalk.GetRow(16).ReadStringColumn(17).ExtractText()));
         LocalizationDict<StringId>.Register(StringId.BuyJumboCactpotTicket,
             new StringMatcherLetters(addon.GetRow(9276).Text.ExtractText()));
-        LocalizationDict<StringId>.Register(StringId.FilterJumboCactpotTicket,
-            StringParser.FromRegex(data.Language, JumboTextEn, JumboTextFr, JumboTextJp, JumboTextDe, JumboTextZh, "ticket"));
-        SetCropCommands(log, data);
     }
 }

@@ -11,35 +11,29 @@ public class Maps
     internal Item? Find(uint itemId)
         => _idToItem.TryGetValue(itemId, out var item) ? item : null;
 
-    internal Maps(IDataManager gameData)
+    private static readonly uint[] MapItemIds =
+    [
+        12241, 6691, 12243, 17835, 17836, 26744, 6689, 6688, 6692, 19770, 6690, 12242,
+        26745, 33328, 24794, 7884, 8156, 9900, 36611, 36612, 39591, 43556, 43557, 46185,
+    ];
+
+    // 表裡找不到的編號略過並記一行，不讓整個插件載不起來。
+    internal Maps(IPluginLog log, IDataManager gameData)
     {
         var items = gameData.GetExcelSheet<Item>()!;
-        _idToItem = new Dictionary<uint, Item>()
+        _idToItem = new Dictionary<uint, Item>(MapItemIds.Length);
+        foreach (var id in MapItemIds)
         {
-            [12241] = items.GetRow(12241)!,
-            [6691]  = items.GetRow(6691)!,
-            [12243] = items.GetRow(12243)!,
-            [17835] = items.GetRow(17835)!,
-            [17836] = items.GetRow(17836)!,
-            [26744] = items.GetRow(26744)!,
-            [6689]  = items.GetRow(6689)!,
-            [6688]  = items.GetRow(6688)!,
-            [6692]  = items.GetRow(6692)!,
-            [19770] = items.GetRow(19770)!,
-            [6690]  = items.GetRow(6690)!,
-            [12242] = items.GetRow(12242)!,
-            [26745] = items.GetRow(26745)!,
-            [33328] = items.GetRow(33328)!,
-            [24794] = items.GetRow(24794)!,
-            [7884]  = items.GetRow(7884)!,
-            [8156]  = items.GetRow(8156)!,
-            [9900]  = items.GetRow(9900)!,
-            [36611] = items.GetRow(36611)!,
-            [36612] = items.GetRow(36612)!,
-            [39591] = items.GetRow(39591)!,
-            [43556] = items.GetRow(43556)!,
-            [43557] = items.GetRow(43557)!,
-            [46185] = items.GetRow(46185)!,
-        };
+            if (items.TryGetRow(id, out var item))
+                _idToItem[id] = item;
+            else
+                log.Warning($"Treasure map item {id} not found in the Item sheet; skipped.");
+        }
     }
+
+    private Maps()
+        => _idToItem = [];
+
+    internal static Maps Empty()
+        => new();
 }

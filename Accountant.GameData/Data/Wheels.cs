@@ -30,6 +30,12 @@ public class Wheels
     private static readonly Regex WheelRegexTC       = new(@"^(?<grade>\d)級.+乙太轉輪$", RegexOptions.Compiled);
     private static readonly Regex PrimedWheelRegexTC = new(@"^(?<grade>\d)級.+充電轉輪$", RegexOptions.Compiled);
 
+    private Wheels()
+    { }
+
+    internal static Wheels Empty()
+        => new();
+
     internal Wheels(IDataManager gameData)
     {
         var items        = gameData.GetExcelSheet<Item>(ClientLanguage.English);

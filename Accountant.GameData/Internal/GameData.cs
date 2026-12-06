@@ -85,27 +85,70 @@ internal class GameData : IGameData
             ? ret
             : throw new ArgumentOutOfRangeException($"{worldId} is not a valid world id.");
 
+    // 載入時讀遊戲表失敗而停用的項目（說明文字）。只在建構時寫入。
+    internal static readonly List<string> LoadFailures = [];
+
+    // 每一類資料各自接例外：讀表失敗只停那一類（換成空的替代品），不讓插件建構子擲例外、整個載不起來。
     public GameData(IPluginLog log, IGameGui gui, IClientState state, IObjectTable objects, IFramework framework, IDataManager data)
     {
         _fcTracker ??= new FreeCompanyTracker(log, state, objects, framework);
-        _crops     ??= new Crops(log, data);
-        _wheels    ??= new Wheels(data);
-        _maps      ??= new Maps(data);
-        _plots     ??= new Plots(data);
-        SetupWorlds(data);
+        _crops     ??= LoadOrEmpty(log, "作物資料（Item 表）：作物計時器不更新", () => new Crops(log, data), Crops.Empty);
+        _wheels    ??= LoadOrEmpty(log, "乙太轉輪資料（Item 表）：乙太轉輪計時器不更新", () => new Wheels(data), Wheels.Empty);
+        _maps      ??= LoadOrEmpty(log, "寶物地圖資料（Item 表）：寶物地圖計時器不更新", () => new Maps(log, data), Maps.Empty);
+        _plots     ??= LoadOrEmpty(log, "房屋區劃資料（HousingLandSet 表）：作物計時器與房屋拆除追蹤停用", () => new Plots(data), Plots.Empty);
+        if (_worldNames == null)
+        {
+            try
+            {
+                SetupWorlds(log, data);
+            }
+            catch (Exception ex)
+            {
+                NoteLoadFailure(log, "伺服器清單（World 表）：各計時器讀不到存檔（檔案保留不刪）", ex);
+                _worldNames        ??= [];
+                _worldIds          ??= [];
+                _worldCactpotHours ??= _worldNames.ToDictionary(kvp => kvp.Key, _ => (byte)12);
+            }
+        }
+
         ++_subscribers;
-        Localization.Initialize(log, data);
+        Localization.Initialize(log, data, (what, ex) => NoteLoadFailure(log, what, ex));
     }
 
-    private static void SetupWorlds(IDataManager data)
+    private static T LoadOrEmpty<T>(IPluginLog log, string what, Func<T> load, Func<T> empty)
     {
-        if (_worldNames != null)
-            return;
+        try
+        {
+            return load();
+        }
+        catch (Exception ex)
+        {
+            NoteLoadFailure(log, what, ex);
+            return empty();
+        }
+    }
 
+    private static void NoteLoadFailure(IPluginLog log, string what, Exception ex)
+    {
+        LoadFailures.Add(what);
+        log.Error(ex, $"遊戲資料讀取失敗：{what}；其餘功能照常。");
+    }
+
+    private static void SetupWorlds(IPluginLog log, IDataManager data)
+    {
         var sheet = data.GameData.GetExcelSheet<World>()!;
-        _worldNames = sheet.Where(IsValid)
+        var worldNames = sheet.Where(IsValid)
             .ToDictionary(w => w.RowId, w => w.Name.ExtractText());
-        _worldIds = _worldNames.ToDictionary(kvp => kvp.Value, kvp => kvp.Key);
+        // 名稱重複時只留第一個（反查表），不讓 ToDictionary 擲例外。
+        var worldIds = new Dictionary<string, uint>(worldNames.Count);
+        foreach (var (id, name) in worldNames)
+        {
+            if (!worldIds.TryAdd(name, id))
+                log.Warning($"World name '{name}' is used by more than one world; name lookups use world {worldIds[name]}, not {id}.");
+        }
+
+        _worldNames = worldNames;
+        _worldIds   = worldIds;
         _worldCactpotHours = _worldNames.ToDictionary(kvp => kvp.Key, kvp =>
         {
             var world = sheet.GetRow(kvp.Key);

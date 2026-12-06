@@ -27,7 +27,7 @@ public partial class ConfigWindow : IDisposable
         _demoManager        = demoManager;
         _freeCompanyStorage = freeCompanyStorage;
         _header             = Accountant.Version != string.Empty ? $"Accountant v{Accountant.Version}###Accountant" : "Accountant###Accountant";
-        _missing            = [.. Interop.MissingNotices, .. Accountant.Watcher.MissingHooks, .. TimerManager.MissingHooks];
+        _missing            = [.. Interop.MissingNotices, .. GameDataFactory.MissingNotices, .. Accountant.Watcher.MissingHooks, .. TimerManager.MissingHooks];
 
         Dalamud.PluginInterface.UiBuilder.Draw         += Draw;
         Dalamud.PluginInterface.UiBuilder.OpenConfigUi += Toggle;

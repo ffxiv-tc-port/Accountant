@@ -54,7 +54,7 @@ public class Accountant : IDalamudPlugin
         });
         Timers.Start();
         _configSync = new ConfigSync(Timers, TimerWindow, DemoManager);
-        _missingEcho = new MissingNoticeEcho([.. Interop.MissingNotices, .. Watcher.MissingHooks, .. TimerManager.MissingHooks]);
+        _missingEcho = new MissingNoticeEcho([.. Interop.MissingNotices, .. GameDataFactory.MissingNotices, .. Watcher.MissingHooks, .. TimerManager.MissingHooks]);
     }
 
     private void OnAccountant(string command, string arguments)
