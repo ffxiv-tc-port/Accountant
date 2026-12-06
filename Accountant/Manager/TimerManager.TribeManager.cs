@@ -22,7 +22,6 @@ public partial class TimerManager
 
         public TribeManager(TaskTimers tasks)
         {
-            Dalamud.Interop.InitializeFromAttributes(this);
             _tasks = tasks;
             SetState();
         }

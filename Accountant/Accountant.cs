@@ -82,7 +82,6 @@ public class Accountant : IDalamudPlugin
         TimerWindow.Dispose();
         Dalamud.Commands.RemoveHandler("/accountant");
         Dalamud.Commands.RemoveHandler("/acct");
-        Timers.Dispose();
         GameData.Dispose();
         Watcher.Dispose();
     }
