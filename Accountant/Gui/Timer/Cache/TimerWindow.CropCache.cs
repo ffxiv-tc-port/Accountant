@@ -97,7 +97,7 @@ public partial class TimerWindow
                     ImGui.BeginGroup();
                     ImGui.Text("<");
                     ImGui.NewLine();
-                    ImGui.Text(fin != DateTime.MaxValue && fin > DateTime.Now ? "<" : "  ");
+                    ImGui.Text(fin != DateTime.MaxValue && fin > DateTime.UtcNow ? "<" : "  ");
                     ImGui.EndGroup();
                 }
                 else

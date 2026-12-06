@@ -215,5 +215,10 @@
   "Free Company Server Id": "公會伺服器ID",
   "Click to copy to clipboard.": "點擊以複製到剪貼簿。",
   "Left click: open/close the timer window": "左鍵：開啟／關閉計時視窗",
-  "Right click: open/close the config window": "右鍵：開啟／關閉設定視窗"
+  "Right click: open/close the config window": "右鍵：開啟／關閉設定視窗",
+  "Housing Alert! Imminent Destruction!": "房屋警告：即將被拆除！",
+  "Your house {0} may have been demolished. Please visit it with a tracked character or remove tracking if you do not own this house anymore.": "你的房屋 {0} 可能已被拆除。請用有追蹤的角色前往造訪；若已不再擁有這間房屋，請移除追蹤。",
+  "Your house {0} will be demolished in less than a day. Please visit it with a tracked character.": "你的房屋 {0} 不到一天就會被拆除。請用有追蹤的角色前往造訪。",
+  "Your house {0} will be demolished within the next day. Please visit it with a tracked character.": "你的房屋 {0} 將在接下來一天內被拆除。請用有追蹤的角色前往造訪。",
+  "Your house {0} will be demolished in {1} days. Please visit it with a tracked character.": "你的房屋 {0} 將在 {1} 天後被拆除。請用有追蹤的角色前往造訪。"
 }

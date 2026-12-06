@@ -81,19 +81,19 @@ public class DemolitionWarning : IDisposable
         var content = days switch
         {
             > DemolitionManager.DefaultDisplayMax =>
-                $"Your house {plot.Name} may have been demolished. Please visit it with a tracked character or remove tracking if you do not own this house anymore.",
+                string.Format(Loc.T("Your house {0} may have been demolished. Please visit it with a tracked character or remove tracking if you do not own this house anymore."), plot.Name),
             DemolitionManager.DefaultDisplayMax =>
-                $"Your house {plot.Name} will be demolished in less than a day. Please visit it with a tracked character.",
+                string.Format(Loc.T("Your house {0} will be demolished in less than a day. Please visit it with a tracked character."), plot.Name),
             DemolitionManager.DefaultDisplayMax - 1 =>
-                $"Your house {plot.Name} will be demolished within the next day. Please visit it with a tracked character.",
-            _ => $"Your house {plot.Name} will be demolished in {DemolitionManager.DefaultDisplayMax - days} days. Please visit it with a tracked character.",
+                string.Format(Loc.T("Your house {0} will be demolished within the next day. Please visit it with a tracked character."), plot.Name),
+            _ => string.Format(Loc.T("Your house {0} will be demolished in {1} days. Please visit it with a tracked character."), plot.Name, DemolitionManager.DefaultDisplayMax - days),
         };
 
         if (!_notifications.Remove(plot, out var activeNotification))
         {
             var notification = new Notification
             {
-                Title                       = "Housing Alert! Imminent Destruction!",
+                Title                       = Loc.T("Housing Alert! Imminent Destruction!"),
                 Content                     = content,
                 Icon                        = INotificationIcon.From(FontAwesomeIcon.ExclamationTriangle),
                 Type                        = NotificationType.Warning,
@@ -102,7 +102,7 @@ public class DemolitionWarning : IDisposable
                 ShowIndeterminateIfNoExpiry = true,
                 Minimized                   = false,
                 UserDismissable             = true,
-                MinimizedText               = "Housing Alert! Imminent Destruction!",
+                MinimizedText               = Loc.T("Housing Alert! Imminent Destruction!"),
             };
             notifications.Add(plot, Dalamud.Notifications.AddNotification(notification));
         }
