@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using Accountant.Enums;
 using Accountant.Gui.Timer;
@@ -30,6 +31,21 @@ public partial class TimerManager
         // reported via a follow-up Talk message, so the timer update is deferred until
         // we know whether that failure message appears.
         private (CropSpotIdentification Id, uint ItemId)? _pendingFertilize;
+
+        // 選了施肥卻取消選道具時不會有結果訊息；待決狀態過了這段時間就丟掉，
+        // 免得之後任何頻道出現含關鍵字的訊息都被當成那一格的施肥結果。
+        private static readonly TimeSpan PendingFertilizeTimeout = TimeSpan.FromSeconds(10);
+        private DateTime _pendingFertilizeSince;
+        private readonly HashSet<global::Dalamud.Game.Text.XivChatType> _loggedFertilizeChatTypes = [];
+
+        private void ExpireStalePendingFertilize()
+        {
+            if (_pendingFertilize.HasValue && DateTime.UtcNow - _pendingFertilizeSince > PendingFertilizeTimeout)
+            {
+                _pendingFertilize = null;
+                Dalamud.Log.Information("[Crop] Pending fertilize had no outcome message within 10 seconds; dropped.");
+            }
+        }
 
         // By the time the planting Yes/No confirmation shows, the game's current target has
         // already been cleared (e.g. lost while the seed-selection UI was open), so
@@ -167,8 +183,13 @@ public partial class TimerManager
         // Talk addon at all - only in the chat log - so they need their own separate listener.
         private void OnChatMessage(global::Dalamud.Game.Text.XivChatType type, int timestamp, ref SeString sender, ref SeString message, ref bool isHandled)
         {
+            ExpireStalePendingFertilize();
             if (!_pendingFertilize.HasValue)
                 return;
+
+            // 頻道還沒在台服實機確認過，先不過濾；記下實際命中的頻道（每種一次），之後據此只收系統類頻道。
+            if ((IsFertilizeFailureMessage(message) || IsFertilizeSuccessMessage(message)) && _loggedFertilizeChatTypes.Add(type))
+                Dalamud.Log.Information($"[Crop] Fertilize outcome matched in chat type {type} ({(int)type}).");
 
             if (IsFertilizeFailureMessage(message))
             {
@@ -186,6 +207,7 @@ public partial class TimerManager
 
         private void CheckPlant(IntPtr talkPtr, SeString text, SeString speaker)
         {
+            ExpireStalePendingFertilize();
             if (_pendingFertilize.HasValue)
             {
                 if (IsFertilizeFailureMessage(text))
@@ -439,7 +461,8 @@ public partial class TimerManager
 
             // Deferred: fertilizing can fail silently, only reported by a follow-up
             // Talk message, so we do not know yet whether this actually took effect.
-            _pendingFertilize = (id, itemId);
+            _pendingFertilize      = (id, itemId);
+            _pendingFertilizeSince = DateTime.UtcNow;
         }
 
         private void SelectStringEventDetour(IntPtr unit, int which, SeString buttonText, SeString descriptionText)
