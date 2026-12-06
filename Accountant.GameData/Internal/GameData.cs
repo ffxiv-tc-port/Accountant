@@ -165,6 +165,8 @@ internal class GameData : IGameData
                 9  => 9,
                 10 => 12,
                 11 => 26,
+                // 台服（DataCenter 151）開獎＝當地週六 21:00＝UTC 13:00，使用者確認；與 DailyDuty 一致。
+                151 => 13,
                 _  => 12,
             });
         });
