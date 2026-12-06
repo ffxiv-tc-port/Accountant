@@ -171,10 +171,11 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##DeleteTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##DeleteTab");
         raii.Push(ImGui.EndChild);
+        if (!child)
+            return;
         using var id = ImGuiRaii.PushId("Deletion");
         if (ImGui.CollapsingHeader(Loc.T("Crop Entries")))
         {

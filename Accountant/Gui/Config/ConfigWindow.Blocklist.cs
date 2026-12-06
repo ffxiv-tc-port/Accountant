@@ -25,10 +25,11 @@ public partial class ConfigWindow
             _newWorld = (ushort)Dalamud.PlayerState.CurrentWorld.RowId;
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##BlockListTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##BlockListTab");
         raii.Push(ImGui.EndChild);
+        if (!child)
+            return;
 
         if (ImGui.CollapsingHeader(Loc.T("Blocked Crops")))
             DrawBlockedCrops();

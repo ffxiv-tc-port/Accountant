@@ -16,10 +16,11 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##GeneralTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##GeneralTab");
         raii.Push(ImGui.EndChild);
+        if (!child)
+            return;
 
         ImGuiRaii.ConfigCheckmark(Loc.T("Enable Plugin"), Accountant.Config.Enabled,       EnableTimers);
         ImGuiRaii.ConfigCheckmark(Loc.T("Show Timers"),   Accountant.Config.WindowVisible, b => Accountant.Config.WindowVisible = b);
@@ -94,10 +95,11 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##ColorsTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##ColorsTab");
         raii.Push(ImGui.EndChild);
+        if (!child)
+            return;
 
         foreach (var color in Enum.GetValues<ColorId>())
         {

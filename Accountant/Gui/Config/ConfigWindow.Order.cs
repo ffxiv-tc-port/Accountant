@@ -34,23 +34,25 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##OrderTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##OrderTab");
         raii.Push(ImGui.EndChild);
-
-        using var ids = ImGuiRaii.PushId("Order");
+        if (!child)
+            return;
 
         if (!ImGui.BeginTable(string.Empty, 3))
             return;
 
         raii.Push(ImGui.EndTable);
 
+        // 在表格裡面推 ID：using 的釋放順序是後宣告先釋放，PopID 才會落在 EndTable 之前、同一個表格範圍內。
+        using var ids = ImGuiRaii.PushId("Order");
+
+        ImGui.TableSetupScrollFreeze(0, 1);
         ImGui.TableSetupColumn("##",              ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
         ImGui.TableSetupColumn(Loc.T("Priority"), ImGuiTableColumnFlags.WidthFixed, 150 * ImGuiHelpers.GlobalScale);
         ImGui.TableSetupColumn(Loc.T("Name"),     ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableHeadersRow();
-        ImGui.TableSetupScrollFreeze(0, 1);
 
         BuildCache();
 
@@ -84,27 +86,32 @@ public partial class ConfigWindow
                 ImGui.EndDragDropSource();
             }
 
-            if (ImGui.BeginDragDropTarget() && _dragDropSource >= 0 && IsDropping("Priority"))
+            // BeginDragDropTarget 回 true 就一定要 End，懸停還沒放開（IsDropping 為 false）時也一樣。
+            if (ImGui.BeginDragDropTarget())
             {
-                if (i < _dragDropSource)
+                if (_dragDropSource >= 0 && IsDropping("Priority"))
                 {
-                    change = _dragDropSource;
-                    if (i == 0)
-                        newPriority = priority + 100;
-                    else
-                        newPriority = (priority + _priorityCache[i - 1].Item1) / 2;
-                }
-                else if (i > _dragDropSource)
-                {
-                    change = _dragDropSource;
-                    if (i == _priorityCache.Count - 1)
-                        newPriority = priority - 100;
-                    else
-                        newPriority = (priority + _priorityCache[i + 1].Item1) / 2;
+                    if (i < _dragDropSource)
+                    {
+                        change = _dragDropSource;
+                        if (i == 0)
+                            newPriority = priority + 100;
+                        else
+                            newPriority = (priority + _priorityCache[i - 1].Item1) / 2;
+                    }
+                    else if (i > _dragDropSource)
+                    {
+                        change = _dragDropSource;
+                        if (i == _priorityCache.Count - 1)
+                            newPriority = priority - 100;
+                        else
+                            newPriority = (priority + _priorityCache[i + 1].Item1) / 2;
+                    }
+
+                    _dragDropSource = -1;
                 }
 
                 ImGui.EndDragDropTarget();
-                _dragDropSource = -1;
             }
 
             ids.Pop();
