@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Accountant.Util;
 using Dalamud.Logging;
@@ -138,10 +139,7 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
                     if (ident.Valid())
                         InternalData[ident] = info;
                     else
-                    {
-                        Dalamud.Log.Error($"{ParseError}:\nIdentifier was not valid.");
-                        file.Delete();
-                    }
+                        ReportInvalidIdentifier(file);
                 }
                 catch (Exception e)
                 {
@@ -155,6 +153,16 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
         }
         Invoke();
         FileChangeTime = DateTime.UtcNow.AddMilliseconds(500);
+    }
+
+    private int _invalidIdentifierReported;
+
+    // 識別資訊判無效（例：伺服器清單讀錯、改版換了欄位）時只略過、不刪檔：判斷錯了檔案也還在，修好就讀得回來。
+    // 刪除只走使用者在設定視窗按的 Remove／DeleteFile。每個資料夾每次載入只記一行（Reload 與背景 ReloadAsync 共用）。
+    private void ReportInvalidIdentifier(FileInfo file)
+    {
+        if (Interlocked.Exchange(ref _invalidIdentifierReported, 1) == 0)
+            Dalamud.Log.Error($"{ParseError}:\nIdentifier was not valid in {file.Name}; the file is kept and skipped (further invalid files in {FolderName} are skipped silently).");
     }
 
     private readonly ReloadGate _reloadGate = new($"the {typeof(TInfo).Name} timers");
@@ -181,10 +189,7 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
                         if (ident.Valid())
                             loaded[ident] = info;
                         else
-                        {
-                            Dalamud.Log.Error($"{ParseError}:\nIdentifier was not valid.");
-                            file.Delete();
-                        }
+                            ReportInvalidIdentifier(file);
                     }
                     catch (Exception e)
                     {

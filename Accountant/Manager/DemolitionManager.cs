@@ -95,7 +95,7 @@ public class DemolitionManager : IDisposable
                 {
                     [nameof(DemolitionInfo.Name)]               = demo.Name,
                     [nameof(DemolitionInfo.CheckedPlayers)]     = JArray.FromObject(demo.CheckedPlayers.Select(s => s.CastedName)),
-                    [nameof(DemolitionInfo.LastVisit)]          = new DateTimeOffset(demo.LastVisit).ToUnixTimeMilliseconds(),
+                    [nameof(DemolitionInfo.LastVisit)]          = ToUnixMillisecondsUtc(demo.LastVisit),
                     [nameof(DemolitionInfo.DisplayFrom)]        = demo.DisplayFrom,
                     [nameof(DemolitionInfo.DisplayWarningFrom)] = demo.DisplayWarningFrom,
                     [nameof(DemolitionInfo.Tracked)]            = demo.Tracked,
@@ -143,51 +143,11 @@ public class DemolitionManager : IDisposable
                 var obj  = JObject.Parse(text);
                 foreach (var (key, token) in obj)
                 {
-                    if (!ulong.TryParse(key, out var keyValue))
+                    if (!TryParseEntry(key, token, out var plotInfo, out var demo))
                     {
-                        Dalamud.Log.Warning($"Invalid key {key} in demolition manager. Skipped.");
                         ++skipped;
                         continue;
                     }
-
-                    var plotInfo = PlotInfo.FromValue(keyValue);
-                    if (!plotInfo.Valid())
-                    {
-                        Dalamud.Log.Warning($"Invalid plot info {plotInfo} in demolition manager. Skipped.");
-                        ++skipped;
-                        continue;
-                    }
-
-                    if (token is not JObject demoObj)
-                    {
-                        Dalamud.Log.Warning($"Invalid data for {plotInfo} in demolition manager. Skipped.");
-                        ++skipped;
-                        continue;
-                    }
-
-                    var demo = new DemolitionInfo
-                    {
-                        DisplayFrom        = demoObj[nameof(DemolitionInfo.DisplayFrom)]?.ToObject<byte>() ?? DefaultDisplayFrom,
-                        DisplayWarningFrom = demoObj[nameof(DemolitionInfo.DisplayWarningFrom)]?.ToObject<byte>() ?? DefaultDisplayWarningFrom,
-                        Tracked            = demoObj[nameof(DemolitionInfo.Tracked)]?.ToObject<bool>() ?? true,
-                        Name               = demoObj[nameof(DemolitionInfo.Name)]?.ToObject<string>() ?? string.Empty,
-                    };
-                    demo.DisplayFrom        = Math.Clamp(demo.DisplayFrom,        (byte)0, DefaultDisplayMax);
-                    demo.DisplayWarningFrom = Math.Clamp(demo.DisplayWarningFrom, (byte)0, DefaultDisplayMax);
-
-                    if (demoObj[nameof(DemolitionInfo.LastVisit)]?.ToObject<long>() is not { } lastVisitTimeStamp)
-                    {
-                        Dalamud.Log.Warning($"No data for {plotInfo}'s last visit for demolition tracking. Set to warning time.");
-                        demo.LastVisit = DateTime.UtcNow.AddDays(demo.DisplayWarningFrom);
-                    }
-                    else
-                    {
-                        demo.LastVisit = DateTimeOffset.FromUnixTimeMilliseconds(lastVisitTimeStamp).DateTime;
-                    }
-
-                    if (demoObj[nameof(DemolitionInfo.CheckedPlayers)]?.ToObject<string[]>() is { } players)
-                        foreach (var player in players)
-                            demo.CheckedPlayers.Add(PlayerInfo.FromCastedName(player));
 
                     if (!loaded.TryAdd(plotInfo, demo))
                     {
@@ -239,6 +199,66 @@ public class DemolitionManager : IDisposable
         });
     }
 
+    // 檔案裡的 LastVisit 是 UTC 毫秒。讀回來一律是 Kind＝Utc 的 DateTime；存檔時不看 Kind、把值當 UTC 鐘面，
+    // 不然 Unspecified 會被當成本地時間換算，每存一次就往前漂一個時區差。
+    internal static long ToUnixMillisecondsUtc(DateTime lastVisit)
+        => new DateTimeOffset(DateTime.SpecifyKind(lastVisit, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+    internal static DateTime FromUnixMillisecondsUtc(long lastVisit)
+        => DateTimeOffset.FromUnixTimeMilliseconds(lastVisit).UtcDateTime;
+
+    // Load 與 ReloadAsync 共用（後者在背景執行緒）：讀不懂的那一筆記一行 Warning、回 false，由呼叫端計入略過。
+    private static bool TryParseEntry(string key, JToken? token, out PlotInfo plotInfo, out DemolitionInfo demo)
+    {
+        plotInfo = default;
+        demo     = null!;
+        if (!ulong.TryParse(key, out var keyValue))
+        {
+            Dalamud.Log.Warning($"Invalid key {key} in demolition manager. Skipped.");
+            return false;
+        }
+
+        plotInfo = PlotInfo.FromValue(keyValue);
+        if (!plotInfo.Valid())
+        {
+            Dalamud.Log.Warning($"Invalid plot info {plotInfo} in demolition manager. Skipped.");
+            return false;
+        }
+
+        if (token is not JObject demoObj)
+        {
+            Dalamud.Log.Warning($"Invalid data for {plotInfo} in demolition manager. Skipped.");
+            return false;
+        }
+
+        demo = new DemolitionInfo
+        {
+            DisplayFrom        = demoObj[nameof(DemolitionInfo.DisplayFrom)]?.ToObject<byte>() ?? DefaultDisplayFrom,
+            DisplayWarningFrom = demoObj[nameof(DemolitionInfo.DisplayWarningFrom)]?.ToObject<byte>() ?? DefaultDisplayWarningFrom,
+            Tracked            = demoObj[nameof(DemolitionInfo.Tracked)]?.ToObject<bool>() ?? true,
+            Name               = demoObj[nameof(DemolitionInfo.Name)]?.ToObject<string>() ?? string.Empty,
+        };
+        demo.DisplayFrom        = Math.Clamp(demo.DisplayFrom,        (byte)0, DefaultDisplayMax);
+        demo.DisplayWarningFrom = Math.Clamp(demo.DisplayWarningFrom, (byte)0, DefaultDisplayMax);
+
+        if (demoObj[nameof(DemolitionInfo.LastVisit)]?.ToObject<long>() is not { } lastVisitTimeStamp)
+        {
+            // 缺欄位就落在警示的那一天（往回算），一載入就提醒，而不是設到未來、到快被拆了都不警示。
+            Dalamud.Log.Warning($"No data for {plotInfo}'s last visit for demolition tracking. Set to warning time.");
+            demo.LastVisit = DateTime.UtcNow.AddDays(-demo.DisplayWarningFrom);
+        }
+        else
+        {
+            demo.LastVisit = FromUnixMillisecondsUtc(lastVisitTimeStamp);
+        }
+
+        if (demoObj[nameof(DemolitionInfo.CheckedPlayers)]?.ToObject<string[]>() is { } players)
+            foreach (var player in players)
+                demo.CheckedPlayers.Add(PlayerInfo.FromCastedName(player));
+
+        return true;
+    }
+
     private void Load(AccountantConfiguration? config)
     {
         if (!File.Exists(_filePath))
@@ -255,51 +275,11 @@ public class DemolitionManager : IDisposable
             var obj  = JObject.Parse(text);
             foreach (var (key, token) in obj)
             {
-                if (!ulong.TryParse(key, out var keyValue))
+                if (!TryParseEntry(key, token, out var plotInfo, out var demo))
                 {
-                    Dalamud.Log.Warning($"Invalid key {key} in demolition manager. Skipped.");
                     ++skipped;
                     continue;
                 }
-
-                var plotInfo = PlotInfo.FromValue(keyValue);
-                if (!plotInfo.Valid())
-                {
-                    Dalamud.Log.Warning($"Invalid plot info {plotInfo} in demolition manager. Skipped.");
-                    ++skipped;
-                    continue;
-                }
-
-                if (token is not JObject demoObj)
-                {
-                    Dalamud.Log.Warning($"Invalid data for {plotInfo} in demolition manager. Skipped.");
-                    ++skipped;
-                    continue;
-                }
-
-                var demo = new DemolitionInfo
-                {
-                    DisplayFrom        = demoObj[nameof(DemolitionInfo.DisplayFrom)]?.ToObject<byte>() ?? DefaultDisplayFrom,
-                    DisplayWarningFrom = demoObj[nameof(DemolitionInfo.DisplayWarningFrom)]?.ToObject<byte>() ?? DefaultDisplayWarningFrom,
-                    Tracked            = demoObj[nameof(DemolitionInfo.Tracked)]?.ToObject<bool>() ?? true,
-                    Name               = demoObj[nameof(DemolitionInfo.Name)]?.ToObject<string>() ?? string.Empty,
-                };
-                demo.DisplayFrom        = Math.Clamp(demo.DisplayFrom,        (byte)0, DefaultDisplayMax);
-                demo.DisplayWarningFrom = Math.Clamp(demo.DisplayWarningFrom, (byte)0, DefaultDisplayMax);
-
-                if (demoObj[nameof(DemolitionInfo.LastVisit)]?.ToObject<long>() is not { } lastVisitTimeStamp)
-                {
-                    Dalamud.Log.Warning($"No data for {plotInfo}'s last visit for demolition tracking. Set to warning time.");
-                    demo.LastVisit = DateTime.UtcNow.AddDays(demo.DisplayWarningFrom);
-                }
-                else
-                {
-                    demo.LastVisit = DateTimeOffset.FromUnixTimeMilliseconds(lastVisitTimeStamp).DateTime;
-                }
-
-                if (demoObj[nameof(DemolitionInfo.CheckedPlayers)]?.ToObject<string[]>() is { } players)
-                    foreach (var player in players)
-                        demo.CheckedPlayers.Add(PlayerInfo.FromCastedName(player));
 
                 if (!Data.TryAdd(plotInfo, demo))
                 {
