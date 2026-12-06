@@ -36,9 +36,6 @@ public sealed class AutoRetainerOfflineCharacterData
     public List<AutoRetainerOfflineRetainerData> RetainerData     = [];
     public List<AutoRetainerOfflineVesselData>   OfflineAirshipData  = [];
     public List<AutoRetainerOfflineVesselData>   OfflineSubmarineData = [];
-
-    public string CurrentWorld
-        => WorldOverride ?? World;
 }
 
 public static class AutoRetainerIpc

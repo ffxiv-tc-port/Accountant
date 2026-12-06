@@ -16,6 +16,7 @@ public partial class TimerManager
 
         private bool     _state;
         private DateTime _nextTribeCheck = DateTime.MinValue;
+        private bool     _nextTribeCheckFailureReported;
 
         private readonly TaskTimers _tasks;
 
@@ -80,8 +81,15 @@ public partial class TimerManager
             if (_nextTribeCheck > now)
                 return;
 
-            UpdateTribes();
             _nextTribeCheck = now.AddMilliseconds(5535);
+            try
+            {
+                UpdateTribes();
+            }
+            catch (Exception ex)
+            {
+                NoteRuntimeFailure(ref _nextTribeCheckFailureReported, "部族任務次數（QuestManager）：部族任務次數計時器不更新", ex);
+            }
         }
     }
 }

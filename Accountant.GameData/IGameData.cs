@@ -63,6 +63,9 @@ public interface IGameData : IDisposable
     // Obtain the id of a world by its name.
     public uint GetWorldId(string worldName);
 
+    // Same as GetWorldId, but returns false instead of throwing for null, empty or unknown names.
+    public bool TryGetWorldId(string? worldName, out uint id);
+
     // Obtain the hour the jumbo cactpot resets on a specific world.
     public byte GetJumboCactpotResetHour(uint worldId);
 

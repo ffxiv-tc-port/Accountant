@@ -16,6 +16,7 @@ public partial class TimerManager
 
         private bool     _state;
         private DateTime _nextDeliveryCheck = DateTime.MinValue;
+        private bool     _nextDeliveryCheckFailureReported;
 
         private readonly TaskTimers _tasks;
 
@@ -79,8 +80,15 @@ public partial class TimerManager
             if (_nextDeliveryCheck > now)
                 return;
 
-            UpdateDeliveries();
             _nextDeliveryCheck = now.AddMilliseconds(3779);
+            try
+            {
+                UpdateDeliveries();
+            }
+            catch (Exception ex)
+            {
+                NoteRuntimeFailure(ref _nextDeliveryCheckFailureReported, "老主顧交易次數（SatisfactionSupplyManager）：老主顧交易次數計時器不更新", ex);
+            }
         }
     }
 }

@@ -19,6 +19,9 @@ public partial class TimerManager
         private DateTime _nextRetainerCheck     = DateTime.MinValue;
         private DateTime _nextAutoRetainerSync  = DateTime.MinValue;
         private bool     _state;
+        private bool     _retainerFailureReported;
+        private bool     _syncFailureReported;
+        private bool     _unknownWorldReported;
 
         private readonly RetainerTimers     _retainers;
         private readonly AirshipTimers      _airships;
@@ -126,13 +129,21 @@ public partial class TimerManager
                 if (data == null)
                     continue;
 
-                var worldId = Accountant.GameData.GetWorldId(data.CurrentWorld);
-                if (worldId == 0)
+                // 用原始伺服器：本地存檔與公會對照的鍵都是原始伺服器；WorldOverride 是寫入當下正在跨服旅行的伺服器。
+                if (!Accountant.GameData.TryGetWorldId(data.World, out var worldId) || worldId == 0)
+                {
+                    if (!_unknownWorldReported)
+                    {
+                        _unknownWorldReported = true;
+                        Dalamud.Log.Information($"[AutoRetainer] Skipping a character whose home world '{data.World}' is not a known world (logged once).");
+                    }
+
                     continue;
+                }
 
                 var player  = new PlayerInfo(data.Name, (ushort)worldId);
                 var changed = false;
-                foreach (var retainer in data.RetainerData)
+                foreach (var retainer in data.RetainerData ?? [])
                 {
                     if (!retainer.HasVenture || retainer.VentureEndsAt <= 0)
                         continue;
@@ -153,7 +164,7 @@ public partial class TimerManager
                 if (!scopedCompany.HasValue)
                     continue;
 
-                foreach (var airship in data.OfflineAirshipData)
+                foreach (var airship in data.OfflineAirshipData ?? [])
                 {
                     if (airship.ReturnTime == 0)
                         continue;
@@ -163,7 +174,7 @@ public partial class TimerManager
                         _airships.Save(company.Value);
                 }
 
-                foreach (var submersible in data.OfflineSubmarineData)
+                foreach (var submersible in data.OfflineSubmarineData ?? [])
                 {
                     if (submersible.ReturnTime == 0)
                         continue;
@@ -177,17 +188,32 @@ public partial class TimerManager
 
         private void OnFrameworkRetainer(IFramework _)
         {
+            // 先推進時間戳再做事：做事擲例外時不會每幀重擲，也不會中斷同一插件其他框架處理器。
             var now = DateTime.UtcNow;
             if (_nextRetainerCheck <= now)
             {
-                UpdateRetainers();
                 _nextRetainerCheck = now.AddMilliseconds(5471);
+                try
+                {
+                    UpdateRetainers();
+                }
+                catch (Exception ex)
+                {
+                    NoteRuntimeFailure(ref _retainerFailureReported, "僱員資料（RetainerManager）：僱員計時器不更新", ex);
+                }
             }
 
             if (_nextAutoRetainerSync <= now)
             {
-                SyncAllCharactersFromAutoRetainer();
                 _nextAutoRetainerSync = now.AddSeconds(60);
+                try
+                {
+                    SyncAllCharactersFromAutoRetainer();
+                }
+                catch (Exception ex)
+                {
+                    NoteRuntimeFailure(ref _syncFailureReported, "從 AutoRetainer 同步其他角色的僱員與潛水艇時間：這項同步停用", ex);
+                }
             }
         }
     }

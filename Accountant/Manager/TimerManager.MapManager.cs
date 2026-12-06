@@ -24,6 +24,7 @@ public partial class TimerManager
         private readonly IGameData  _gameData;
         private readonly TaskTimers _tasks;
         private          DateTime   _nextMapCheck = DateTime.MinValue;
+        private          bool       _nextMapCheckFailureReported;
 
         public MapManager(TaskTimers tasks)
         {
@@ -117,8 +118,15 @@ public partial class TimerManager
             if (_nextMapCheck > now)
                 return;
 
-            UpdateMap();
             _nextMapCheck = now.AddMilliseconds(9173);
+            try
+            {
+                UpdateMap();
+            }
+            catch (Exception ex)
+            {
+                NoteRuntimeFailure(ref _nextMapCheckFailureReported, "寶物地圖採集時間（UIState）：寶物地圖計時器不更新", ex);
+            }
         }
     }
 }

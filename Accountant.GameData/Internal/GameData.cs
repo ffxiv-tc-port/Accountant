@@ -74,6 +74,12 @@ internal class GameData : IGameData
             ? ret
             : throw new ArgumentOutOfRangeException($"{worldName} is not a valid world id.");
 
+    public bool TryGetWorldId(string? worldName, out uint id)
+    {
+        id = 0;
+        return !string.IsNullOrEmpty(worldName) && _worldIds != null && _worldIds.TryGetValue(worldName, out id);
+    }
+
     public byte GetJumboCactpotResetHour(uint worldId)
         => _worldCactpotHours!.TryGetValue(worldId, out var ret)
             ? ret

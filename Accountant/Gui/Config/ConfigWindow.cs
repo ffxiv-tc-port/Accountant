@@ -50,12 +50,15 @@ public partial class ConfigWindow : IDisposable
     // 計時器「不更新」在列上看不出來，所以有項目停用時在設定視窗最上方常駐寫明。
     private void DrawMissingNotice()
     {
-        if (_missing.Length == 0)
+        var runtimeMissing = TimerManager.RuntimeMissing;
+        if (_missing.Length == 0 && runtimeMissing.Length == 0)
             return;
 
         ImGui.PushStyleColor(ImGuiCol.Text, 0xFF40A0FF);
         ImGui.TextWrapped("遊戲改版後有遊戲位址對不上，下列項目暫時停用（請等插件更新）：");
         foreach (var line in _missing)
+            ImGui.TextWrapped($"・{line}");
+        foreach (var line in runtimeMissing)
             ImGui.TextWrapped($"・{line}");
         ImGui.PopStyleColor();
         ImGui.Separator();

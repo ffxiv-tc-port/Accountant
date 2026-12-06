@@ -74,12 +74,30 @@ public sealed partial class TimerManager : IDisposable
         Dalamud.Log.Warning($"遊戲改版後對不上：{what}；其餘功能照常。");
     }
 
+    /// <summary>
+    /// 執行期才失敗的輪詢項目（多半是改版後 CS 位址解不到）。只在框架執行緒寫入；整份換新，讀的人拿到的永遠是完整陣列。
+    /// 設定視窗頂端和載入時的清單一起列出；每項第一次失敗時記一行 Error、聊天欄提示一次。
+    /// </summary>
+    public static string[] RuntimeMissing { get; private set; } = [];
+
+    internal static void NoteRuntimeFailure(ref bool reported, string what, Exception ex)
+    {
+        if (reported)
+            return;
+
+        reported       = true;
+        RuntimeMissing = [.. RuntimeMissing, what];
+        Dalamud.Log.Error(ex, $"遊戲改版後對不上：{what}；之後照常重試，不再記錄。其餘功能照常。");
+        Dalamud.Chat.PrintError($"[Accountant] 遊戲改版後有遊戲位址對不上，下列項目暫時停用（請等插件更新）：{what}");
+    }
+
     public TimerManager()
     {
         lock (StartLock)
             _pendingStarts = [];
 
         MissingHooks.Clear();
+        RuntimeMissing = [];
 
         _managers =
         [

@@ -16,6 +16,7 @@ public partial class TimerManager
 
         private bool     _state;
         private DateTime _nextLeveCheck = DateTime.MinValue;
+        private bool     _nextLeveCheckFailureReported;
 
         private readonly TaskTimers _tasks;
 
@@ -80,8 +81,15 @@ public partial class TimerManager
             if (_nextLeveCheck > now)
                 return;
 
-            UpdateLeves();
             _nextLeveCheck = now.AddMilliseconds(7931);
+            try
+            {
+                UpdateLeves();
+            }
+            catch (Exception ex)
+            {
+                NoteRuntimeFailure(ref _nextLeveCheckFailureReported, "理符受理限額（QuestManager）：理符受理限額計時器不更新", ex);
+            }
         }
     }
 }
