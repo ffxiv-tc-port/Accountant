@@ -6,10 +6,17 @@ namespace Accountant.Gui.Helper;
 
 public static partial class ImGuiRaii
 {
+    // 與 ImGui.SetTooltip 同樣「後者蓋掉前者」，只多了依字級在 35 個字高處換行。
     public static void HoverTooltip(string tooltip)
     {
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(tooltip);
+        if (!ImGui.IsItemHovered())
+            return;
+
+        ImGuiP.BeginTooltipEx(ImGuiTooltipFlags.OverridePreviousTooltip, ImGuiWindowFlags.None);
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 35f);
+        ImGui.TextUnformatted(tooltip);
+        ImGui.PopTextWrapPos();
+        ImGui.EndTooltip();
     }
 
     public static bool Checkmark(string label, bool current, Action<bool> setter)
