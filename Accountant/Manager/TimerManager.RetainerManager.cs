@@ -193,6 +193,7 @@ public partial class TimerManager
             if (_nextRetainerCheck <= now)
             {
                 _nextRetainerCheck = now.AddMilliseconds(5471);
+                var timer = SlowFrameLog.Start();
                 try
                 {
                     UpdateRetainers();
@@ -201,11 +202,14 @@ public partial class TimerManager
                 {
                     NoteRuntimeFailure(ref _retainerFailureReported, "僱員資料（RetainerManager）：僱員計時器不更新", ex);
                 }
+
+                SlowFrameLog.Check(timer, nameof(TimerManager), "僱員資料");
             }
 
             if (_nextAutoRetainerSync <= now)
             {
                 _nextAutoRetainerSync = now.AddSeconds(60);
+                var timer = SlowFrameLog.Start();
                 try
                 {
                     SyncAllCharactersFromAutoRetainer();
@@ -214,6 +218,8 @@ public partial class TimerManager
                 {
                     NoteRuntimeFailure(ref _syncFailureReported, "從 AutoRetainer 同步其他角色的僱員與潛水艇時間：這項同步停用", ex);
                 }
+
+                SlowFrameLog.Check(timer, nameof(TimerManager), "從 AutoRetainer 同步其他角色");
             }
         }
     }

@@ -1,3 +1,4 @@
+using Accountant.Util;
 using System;
 using Accountant.Classes;
 using Accountant.Gui.Timer;
@@ -82,6 +83,7 @@ public partial class TimerManager
                 return;
 
             _nextLeveCheck = now.AddMilliseconds(7931);
+            var timer = SlowFrameLog.Start();
             try
             {
                 UpdateLeves();
@@ -90,6 +92,8 @@ public partial class TimerManager
             {
                 NoteRuntimeFailure(ref _nextLeveCheckFailureReported, "理符受理限額（QuestManager）：理符受理限額計時器不更新", ex);
             }
+
+            SlowFrameLog.Check(timer, nameof(TimerManager), "理符受理限額");
         }
     }
 }

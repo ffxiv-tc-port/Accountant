@@ -1,4 +1,5 @@
-﻿using Accountant.Classes;
+﻿using Accountant.Util;
+using Accountant.Classes;
 using Accountant.Manager;
 using Dalamud.Interface;
 using Dalamud.Interface.ImGuiNotification;
@@ -120,6 +121,7 @@ public class DemolitionWarning : IDisposable
             return;
 
         _nextChange = DateTime.MaxValue;
+        var timer = SlowFrameLog.Start();
         _warnings.Clear();
         var notifications = new Dictionary<PlotInfo, IActiveNotification>(_notifications.Count);
         HeaderColor = ColorId.HeaderCropGrowing;
@@ -137,6 +139,7 @@ public class DemolitionWarning : IDisposable
 
         DismissAll();
         _notifications = notifications;
+        SlowFrameLog.Check(timer, nameof(DemolitionWarning), "房屋拆除警告");
     }
 
     private void OnChange()

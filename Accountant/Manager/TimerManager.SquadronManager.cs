@@ -1,3 +1,4 @@
+using Accountant.Util;
 using System;
 using Accountant.Classes;
 using Accountant.Gui.Timer;
@@ -87,8 +88,10 @@ public partial class TimerManager
             if (_nextSquadronCheck > now)
                 return;
 
+            var timer = SlowFrameLog.Start();
             UpdateSquadron();
             _nextSquadronCheck = now.AddMilliseconds(6331);
+            SlowFrameLog.Check(timer, nameof(TimerManager), "冒險者分隊");
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Accountant.Gui.Timer;
@@ -32,38 +33,41 @@ public class ConfigSync : IDisposable
 
     private void OnFramework(IFramework _)
     {
+        var timer = SlowFrameLog.Start();
         switch (_frameCounter++ % 128)
         {
             case 0:
                 if (File.GetLastWriteTimeUtc(_configFilePath) > Accountant.Config.LastChangeTime)
                     ReloadConfigAsync();
 
+                SlowFrameLog.Check(timer, nameof(ConfigSync), "第 0 格：插件設定檔時間戳");
                 break;
             case 10:
-                CheckTimersFolder(_manager.AirshipTimers);
+                CheckTimersFolder(10, _manager.AirshipTimers);
                 break;
             case 20:
-                CheckTimersFolder(_manager.PlotCropTimers);
+                CheckTimersFolder(20, _manager.PlotCropTimers);
                 break;
             case 30:
-                CheckTimersFolder(_manager.PrivateCropTimers);
+                CheckTimersFolder(30, _manager.PrivateCropTimers);
                 break;
             case 40:
-                CheckTimersFolder(_manager.RetainerTimers);
+                CheckTimersFolder(40, _manager.RetainerTimers);
                 break;
             case 50:
-                CheckTimersFolder(_manager.SubmersibleTimers);
+                CheckTimersFolder(50, _manager.SubmersibleTimers);
                 break;
             case 60:
-                CheckTimersFolder(_manager.TaskTimers);
+                CheckTimersFolder(60, _manager.TaskTimers);
                 break;
             case 70:
-                CheckTimersFolder(_manager.WheelTimers);
+                CheckTimersFolder(70, _manager.WheelTimers);
                 break;
             case 80:
                 if (FreeCompanyStorage.GetWriteTimeForCheck() > _manager.CompanyStorage.LastChangeTime)
                     _manager.CompanyStorage.ReloadAsync(() => _window.ResetCache());
 
+                SlowFrameLog.Check(timer, nameof(ConfigSync), "第 80 格：公會資料檔時間戳");
                 break;
             case 90:
                 if (_demoManager.GetWriteTime() > _demoManager.LastChangeTime)
@@ -73,6 +77,7 @@ public class ConfigSync : IDisposable
                         _window.ResetCache();
                     });
 
+                SlowFrameLog.Check(timer, nameof(ConfigSync), "第 90 格：房屋拆除紀錄檔時間戳");
                 break;
         }
     }
@@ -91,15 +96,37 @@ public class ConfigSync : IDisposable
             Dalamud.Log.Verbose("Reloaded Config due to external changes.");
         });
 
-    private static void CheckTimersFolder<T1, T2>(TimersBase<T1, T2> timer) where T1 : struct, ITimerIdentifier
+    private static void CheckTimersFolder<T1, T2>(int slot, TimersBase<T1, T2> timer) where T1 : struct, ITimerIdentifier
     {
-        var dir = timer.FolderForCheck();
-        if (dir.LastWriteTimeUtc <= timer.FileChangeTime
-         && !JsonFolderScan.AnyJsonWrittenAfter(dir.FullName, timer.FileChangeTime))
-            return;
+        var start   = SlowFrameLog.Start();
+        var dir     = timer.FolderForCheck();
+        var statEnd = SlowFrameLog.Start();
+        var scanned = false;
+        var reload  = false;
+        if (dir.LastWriteTimeUtc > timer.FileChangeTime)
+        {
+            reload = true;
+        }
+        else
+        {
+            scanned = true;
+            reload  = JsonFolderScan.AnyJsonWrittenAfter(dir.FullName, timer.FileChangeTime);
+        }
 
-        timer.ReloadAsync();
-        Dalamud.Log.Verbose("Reloaded {Timer:l} due to external changes.", typeof(T2).Name);
+        if (reload)
+        {
+            timer.ReloadAsync();
+            Dalamud.Log.Verbose("Reloaded {Timer:l} due to external changes.", typeof(T2).Name);
+        }
+
+        if (SlowFrameLog.IsSlow(start, out var ms))
+        {
+            var statMs = Stopwatch.GetElapsedTime(start.StartTicks, statEnd.StartTicks).TotalMilliseconds;
+            SlowFrameLog.Report(start, nameof(ConfigSync), ms,
+                $"第 {slot} 格：{typeof(T2).Name} 資料夾 {dir.Name}，查資料夾 {statMs:F1} ms、"
+              + (scanned ? "逐檔掃描 *.json" : "資料夾時間戳已較新、未逐檔掃描")
+              + (reload ? "，排入重新載入" : string.Empty));
+        }
     }
 
     public void Dispose()

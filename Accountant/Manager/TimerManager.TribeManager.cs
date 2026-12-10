@@ -1,3 +1,4 @@
+using Accountant.Util;
 using System;
 using Accountant.Classes;
 using Accountant.Gui.Timer;
@@ -81,6 +82,7 @@ public partial class TimerManager
                 return;
 
             _nextTribeCheck = now.AddMilliseconds(5535);
+            var timer = SlowFrameLog.Start();
             try
             {
                 UpdateTribes();
@@ -89,6 +91,8 @@ public partial class TimerManager
             {
                 NoteRuntimeFailure(ref _nextTribeCheckFailureReported, "部族任務次數（QuestManager）：部族任務次數計時器不更新", ex);
             }
+
+            SlowFrameLog.Check(timer, nameof(TimerManager), "部族任務次數");
         }
     }
 }

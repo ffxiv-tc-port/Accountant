@@ -1,3 +1,4 @@
+using Accountant.Util;
 using System;
 using Accountant.Classes;
 using Accountant.Gui.Timer;
@@ -81,6 +82,7 @@ public partial class TimerManager
                 return;
 
             _nextDeliveryCheck = now.AddMilliseconds(3779);
+            var timer = SlowFrameLog.Start();
             try
             {
                 UpdateDeliveries();
@@ -89,6 +91,8 @@ public partial class TimerManager
             {
                 NoteRuntimeFailure(ref _nextDeliveryCheckFailureReported, "老主顧交易次數（SatisfactionSupplyManager）：老主顧交易次數計時器不更新", ex);
             }
+
+            SlowFrameLog.Check(timer, nameof(TimerManager), "老主顧交易次數");
         }
     }
 }
