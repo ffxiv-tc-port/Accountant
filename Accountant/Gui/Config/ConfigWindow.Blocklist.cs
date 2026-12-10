@@ -164,7 +164,7 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTable);
         ImGui.TableSetupColumn(string.Empty,  ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
-        ImGui.TableSetupColumn(Loc.T("World"),       ImGuiTableColumnFlags.WidthFixed, 125 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn(Loc.T("World"),       ImGuiTableColumnFlags.WidthFixed, UiScale.Px(125));
         ImGui.TableSetupColumn(Loc.T("Player Name"), ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableHeadersRow();
         ImGui.TableSetupScrollFreeze(0, 1);
@@ -220,7 +220,7 @@ public partial class ConfigWindow
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTable);
         ImGui.TableSetupColumn(string.Empty,        ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
-        ImGui.TableSetupColumn(Loc.T("World"),             ImGuiTableColumnFlags.WidthFixed, 125 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn(Loc.T("World"),             ImGuiTableColumnFlags.WidthFixed, UiScale.Px(125));
         ImGui.TableSetupColumn(Loc.T("Free Company Name"), ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableHeadersRow();
         ImGui.TableSetupScrollFreeze(0, 1);

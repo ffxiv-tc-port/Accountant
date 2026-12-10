@@ -83,7 +83,7 @@ public partial class ConfigWindow : IDisposable
 
     private void DrawWindow()
     {
-        ImGui.SetNextWindowSizeConstraints(MinSize * ImGuiHelpers.GlobalScale, MinSize * 5);
+        ImGui.SetNextWindowSizeConstraints(UiScale.Px(MinSize.X, MinSize.Y), MinSize * 5);
         if (!ImGui.Begin(_header, ref _enabled))
         {
             ImGui.End();

@@ -50,7 +50,7 @@ public partial class ConfigWindow
 
         ImGui.TableSetupScrollFreeze(0, 1);
         ImGui.TableSetupColumn("##",              ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
-        ImGui.TableSetupColumn(Loc.T("Priority"), ImGuiTableColumnFlags.WidthFixed, 150 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn(Loc.T("Priority"), ImGuiTableColumnFlags.WidthFixed, UiScale.Px(150));
         ImGui.TableSetupColumn(Loc.T("Name"),     ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableHeadersRow();
 

@@ -127,15 +127,15 @@ public partial class ConfigWindow
 
     private static void SetupPlotHeaders()
     {
-        ImGui.TableSetupColumn(Loc.T("World"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, 70 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn(Loc.T("Zone"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, 100 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn(Loc.T("Ward"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, 35 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn(Loc.T("Plot"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, 35 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn(Loc.T("World"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, UiScale.Px(70));
+        ImGui.TableSetupColumn(Loc.T("Zone"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, UiScale.Px(100));
+        ImGui.TableSetupColumn(Loc.T("Ward"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, UiScale.Px(35));
+        ImGui.TableSetupColumn(Loc.T("Plot"),  ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, UiScale.Px(35));
     }
 
     private static void SetupPlotHeadersWithName()
     {
-        ImGui.TableSetupColumn(Loc.T("Custom Name"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, 70 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn(Loc.T("Custom Name"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoClip, UiScale.Px(70));
         SetupPlotHeaders();
     }
 }

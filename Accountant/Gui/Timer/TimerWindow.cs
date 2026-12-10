@@ -148,9 +148,9 @@ public partial class TimerWindow : IDisposable
             flags |= ImGuiWindowFlags.NoResize;
 
         SetWidthTotal();
-        var minSize = new Vector2((Accountant.Config.FixedWindowWidth ?? 100) * ImGuiHelpers.GlobalScale,
+        var minSize = new Vector2(UiScale.Px(Accountant.Config.FixedWindowWidth ?? 100),
             ImGui.GetFrameHeightWithSpacing() * 2 + ImGui.GetStyle().ItemSpacing.Y);
-        var maxSize = new Vector2((Accountant.Config.FixedWindowWidth ?? 1000) * ImGuiHelpers.GlobalScale, 100000);
+        var maxSize = new Vector2(UiScale.Px(Accountant.Config.FixedWindowWidth ?? 1000), 100000);
         ImGui.SetNextWindowSizeConstraints(minSize, maxSize);
 
         var enabled = Accountant.Config.WindowVisible;

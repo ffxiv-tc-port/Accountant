@@ -43,7 +43,7 @@ public partial class ConfigWindow
         if (Accountant.Config.FixedWindowWidth != null)
         {
             var value = Accountant.Config.FixedWindowWidth.Value;
-            ImGui.SetNextItemWidth(300 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(UiScale.Px(300));
             if (ImGui.DragFloat(Loc.T("Fixed Timer Window Width"), ref value, 1f, 100f, 1000f))
                 Accountant.Config.FixedWindowWidth = value;
 
@@ -111,7 +111,7 @@ public partial class ConfigWindow
     private void DrawLeveAllowancesWarningInput()
     {
         var leveAllowances = Accountant.Config.LeveWarning;
-        ImGui.SetNextItemWidth(150 * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(UiScale.Px(150));
         if (!ImGui.DragInt(Loc.T("Leve Allowances Warning"), ref leveAllowances, 1, 0, Leve.AllowanceError))
             return;
 
@@ -130,7 +130,7 @@ public partial class ConfigWindow
     private void DrawTribeAllowancesFinishedInput()
     {
         var tribeAllowances = Accountant.Config.TribesFinished;
-        ImGui.SetNextItemWidth(150 * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(UiScale.Px(150));
         if (!ImGui.DragInt(Loc.T("Tribe Quests Finished"), ref tribeAllowances, 1, 0, Tribe.AllowanceCap))
             return;
 

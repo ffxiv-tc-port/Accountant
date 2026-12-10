@@ -24,7 +24,7 @@ public partial class ConfigWindow
 
         var size = ImGui.GetContentRegionAvail() with
         {
-            X = 320 * ImGuiHelpers.GlobalScale + 6 * ImGui.GetStyle().CellPadding.X,
+            X = UiScale.Px(320) + 6 * ImGui.GetStyle().CellPadding.X,
         };
         DrawDemolitionTable(size);
         ImGui.SameLine();
