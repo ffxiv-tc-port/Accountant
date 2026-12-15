@@ -11,8 +11,16 @@ namespace Accountant;
 
 public static class GameDataFactory
 {
-    public static IGameData Create(IPluginLog log, IGameGui gui, IClientState state, IFramework framework, IDataManager data)
-        => new GameData(log, gui, state, framework, data);
+    public static IGameData Create(IPluginLog log, IGameGui gui, IClientState state, IObjectTable objects, IFramework framework, IDataManager data)
+        => new GameData(log, gui, state, objects, framework, data);
+
+    // 公會名稱／會長要用的 CS 位址都解到了；false＝公會資訊一律讀不到。
+    public static bool FreeCompanyInfoAvailable
+        => FreeCompanyTracker.Available;
+
+    // 載入時讀遊戲表失敗而停用的項目（說明文字）；在 Create 之後讀。
+    public static IReadOnlyList<string> MissingNotices
+        => GameData.LoadFailures;
 }
 
 public interface IGameData : IDisposable
@@ -58,6 +66,9 @@ public interface IGameData : IDisposable
 
     // Obtain the id of a world by its name.
     public uint GetWorldId(string worldName);
+
+    // Same as GetWorldId, but returns false instead of throwing for null, empty or unknown names.
+    public bool TryGetWorldId(string? worldName, out uint id);
 
     // Obtain the hour the jumbo cactpot resets on a specific world.
     public byte GetJumboCactpotResetHour(uint worldId);

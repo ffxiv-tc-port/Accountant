@@ -22,12 +22,17 @@ public partial class TimerManager
 
         private bool _state;
 
+        private const string Feature = "飛空艇計時";
+        private int _detourFailed;
+
         private readonly AirshipTimers     _airships;
         private readonly SubmersibleTimers _submersibles;
 
         public AirshipManager(AirshipTimers airships, SubmersibleTimers submersibles, FreeCompanyStorage companyStorage)
         {
             Dalamud.Interop.InitializeFromAttributes(this);
+            NoteMissing(_airshipTimersHook,     "飛空艇計時資料（AirshipTimers）：飛空艇計時器可能不更新");
+            NoteMissing(_airshipStatusListHook, "飛空艇狀態清單（AirshipStatus）：飛空艇計時器可能不更新");
             _airships       = airships;
             _submersibles   = submersibles;
             _companyStorage = companyStorage;
@@ -35,7 +40,7 @@ public partial class TimerManager
         }
 
         public TimerWindow.BaseCache CreateCache(TimerWindow window)
-            => new TimerWindow.MachineCache(window, RequiredFlags, "Airships", MachineType.Airship, _airships, _submersibles);
+            => new TimerWindow.MachineCache(window, RequiredFlags, Loc.T("Airships"), MachineType.Airship, _airships, _submersibles);
 
         public void SetState()
         {
@@ -50,9 +55,12 @@ public partial class TimerManager
             if (_state)
                 return;
 
-            _airshipTimersHook?.Enable();
-            _airshipStatusListHook?.Enable();
             _airships.Reload();
+            WhenStarted(() =>
+            {
+                _airshipTimersHook?.Enable();
+                _airshipStatusListHook?.Enable();
+            });
             _state = true;
         }
 
@@ -61,8 +69,11 @@ public partial class TimerManager
             if (!_state)
                 return;
 
-            _airshipTimersHook?.Disable();
-            _airshipStatusListHook?.Disable();
+            WhenStarted(() =>
+            {
+                _airshipTimersHook?.Disable();
+                _airshipStatusListHook?.Disable();
+            });
             _state = false;
         }
 
@@ -98,6 +109,9 @@ public partial class TimerManager
         {
             try
             {
+                if (DetourGuard.IsPaused(ref _detourFailed))
+                    return;
+
                 FreeCompanyInfo? info    = null;
                 var              changes = false;
                 var              timer   = (AirshipTimer*)data;
@@ -115,9 +129,13 @@ public partial class TimerManager
                 if (changes)
                     _airships.Save(info!.Value);
             }
+            catch (Exception ex)
+            {
+                DetourGuard.ReportOnce(ref _detourFailed, Feature, ex);
+            }
             finally
             {
-                _airshipTimersHook!.Original(manager, data);
+                _airshipTimersHook!.OriginalDisposeSafe(manager, data);
             }
         }
 
@@ -125,6 +143,9 @@ public partial class TimerManager
         {
             try
             {
+                if (DetourGuard.IsPaused(ref _detourFailed))
+                    return;
+
                 FreeCompanyInfo? info    = null;
                 var              changes = false;
                 var              status  = (AirshipStatus*)data;
@@ -143,9 +164,13 @@ public partial class TimerManager
                 if (changes)
                     _airships.Save(info!.Value);
             }
+            catch (Exception ex)
+            {
+                DetourGuard.ReportOnce(ref _detourFailed, Feature, ex);
+            }
             finally
             {
-                _airshipStatusListHook!.Original(manager, data);
+                _airshipStatusListHook!.OriginalDisposeSafe(manager, data);
             }
         }
     }

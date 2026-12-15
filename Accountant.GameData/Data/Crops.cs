@@ -16,6 +16,16 @@ public partial class Crops
     internal CropData Find(string name)
         => _nameToData.TryGetValue(name.ToLowerInvariant(), out var crop) ? crop : _idToData[0u].Item1;
 
+    // Find 對查不到的編號回第 0 筆，所以替代品也要有第 0 筆。
+    private Crops()
+    {
+        _nameToData = [];
+        _idToData   = new Dictionary<uint, (CropData, string)> { [0u] = (default, string.Empty) };
+    }
+
+    internal static Crops Empty()
+        => new();
+
     internal Crops(IPluginLog log, IDataManager gameData)
     {
         if (_nameToData != null && _idToData != null)

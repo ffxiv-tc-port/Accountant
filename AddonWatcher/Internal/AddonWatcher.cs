@@ -1,5 +1,6 @@
 ﻿using System;
 using Dalamud.Game;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 
 namespace AddonWatcher.Internal;
@@ -16,9 +17,10 @@ internal class AddonWatcher : IAddonWatcher
 
     public bool Valid { get; private set; } = true;
 
-    public AddonWatcher(IPluginLog log, IGameGui gui, ISigScanner sigScanner, IGameInteropProvider interop)
+    public AddonWatcher(IPluginLog log, IGameGui gui, ISigScanner sigScanner, IGameInteropProvider interop,
+        IDalamudPluginInterface pluginInterface)
     {
-        _base ??= new AddonWatcherBase(log, gui, sigScanner, interop);
+        _base ??= new AddonWatcherBase(log, gui, sigScanner, interop, pluginInterface);
         ++_subscribers;
     }
 
@@ -40,20 +42,14 @@ internal class AddonWatcher : IAddonWatcher
     private AddonWatcherBase Base
         => Valid ? _base! : throw new InvalidOperationException("Accessing disposed AddonWatcher.");
 
+    public System.Collections.Generic.IReadOnlyList<string> MissingHooks
+        => Base.MissingHooks;
+
     public void SubscribeYesnoSelected(ReceiveSelectYesnoDelegate del)
         => Base.SubscribeYesnoSelected(del);
 
     public void SubscribeStringSelected(ReceiveSelectStringDelegate del)
         => Base.SubscribeStringSelected(del);
-
-    public void SubscribeSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.SubscribeSelectStringSetup(del);
-
-    public void SubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.SubscribeSelectYesnoSetup(del);
-
-    public void SubscribeJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.SubscribeJournalResultSetup(del);
 
     public void SubscribeLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.SubscribeLotteryWeeklyRewardListSetup(del);
@@ -68,15 +64,6 @@ internal class AddonWatcher : IAddonWatcher
     public void UnsubscribeStringSelected(ReceiveSelectStringDelegate del)
         => Base.UnsubscribeStringSelected(del);
 
-    public void UnsubscribeSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.UnsubscribeSelectStringSetup(del);
-
-    public void UnsubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.UnsubscribeSelectYesnoSetup(del);
-
-    public void UnsubscribeJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.UnsubscribeJournalResultSetup(del);
-
     public void UnsubscribeLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.UnsubscribeLotteryWeeklyRewardListSetup(del);
 
@@ -89,15 +76,6 @@ internal class AddonWatcher : IAddonWatcher
 
     public void SubscribeOnceStringSelected(ReceiveSelectStringDelegate del)
         => Base.SubscribeOnceStringSelected(del);
-
-    public void SubscribeOnceSelectStringSetup(SelectStringSetupDelegate del)
-        => Base.SubscribeOnceSelectStringSetup(del);
-
-    public void SubscribeOnceSelectYesnoSetup(SelectYesnoSetupDelegate del)
-        => Base.SubscribeOnceSelectYesnoSetup(del);
-
-    public void SubscribeOnceJournalResultSetup(JournalResultSetupDelegate del)
-        => Base.SubscribeOnceJournalResultSetup(del);
 
     public void SubscribeOnceLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
         => Base.SubscribeOnceLotteryWeeklyRewardListSetup(del);

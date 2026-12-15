@@ -1,109 +1,140 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using AddonWatcher.Enums;
 using AddonWatcher.Structs;
+using Dalamud.Game.Text.SeStringHandling;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.ValueType;
 
 namespace AddonWatcher.Internal;
 
 internal partial class AddonWatcherBase
 {
-    private void SelectYesnoOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        SelectYesnoSetupHook!.Original(unit, _, data);
-        var description = Dalamud.Memory.MemoryHelper.ReadSeStringNullTerminated(data + 0x08);
-        var yes         = Dalamud.Memory.MemoryHelper.ReadSeStringNullTerminated(data + 0x18);
-        var no          = Dalamud.Memory.MemoryHelper.ReadSeStringNullTerminated(data + 0x28);
-        _log.Verbose("SelectYesno 0x{SelectYesnoPtr:X} setup with description {Description} and options {YesOption}/{NoOption}.",
-            (ulong)unit, description, yes, no);
-        SelectYesnoSetup?.Invoke(unit, description, yes, no);
-    }
-
-    private void SelectStringOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        SelectStringSetupHook!.Original(unit, _, data);
-        var ptr         = (SelectStringInfo)unit;
-        var description = ptr.Description;
-        var options     = Enumerable.Range(0, ptr.Count).Select(i => ptr.ItemText(i)).ToArray();
-        _log.Verbose("SelectString 0x{SelectStringPtr:X} setup with description {Description} and {OptionCount} options.", (ulong)unit,
-            description, options.Length);
-        SelectStringSetup?.Invoke(unit, description, options);
-    }
-
-    private void JournalResultOnSetupDetour(IntPtr unit, int _, IntPtr data)
-    {
-        JournalResultSetupHook!.Original(unit, _, data);
-        var ptr       = (JournalResultInfo)unit;
-        var questName = ptr.QuestName;
-        _log.Verbose("JournalResult 0x{JournalResultPtr:X} setup for quest {QuestName}.", (ulong)unit, questName);
-        JournalResultSetup?.Invoke(unit, questName);
-    }
-
     private void LotteryWeeklyRewardListOnSetupDetour(IntPtr unit, int _, IntPtr data)
     {
-        LotteryWeeklyRewardListSetupHook!.Original(unit, _, data);
-        _log.Verbose("LotteryWeeklyRewardList 0x{LotteryWeeklyRewardListPtr:X} setup.", (ulong)unit);
-        LotteryWeeklyRewardListSetup?.Invoke(unit);
+        LotteryWeeklyRewardListSetupHook!.OriginalDisposeSafe(unit, _, data);
+        try
+        {
+            _log.Verbose("LotteryWeeklyRewardList 0x{LotteryWeeklyRewardListPtr:X} setup.", (ulong)unit);
+            LotteryWeeklyRewardListSetup?.Invoke(unit);
+        }
+        catch (Exception e)
+        {
+            LogDispatchFailureOnce("LotteryWeeklyRewardListSetup", e);
+        }
     }
 
+    // 原函式之前只讀文字、組好要延後送出的事件；這段整個包在 try 裡，擲例外也照樣呼叫原函式（受管理例外穿出 detour＝遊戲結束）。
+    // ShouldReport 會記下去重狀態，所以文字都讀到之後才呼叫，讀取失敗的那一筆不會被當成已回報。
     private void SelectYesNoEventDetour(IntPtr atkUnit, EventType eventType, int which, IntPtr source, IntPtr data)
     {
-        if (eventType == EventType.Change)
+        Action? deferred = null;
+
+        if (eventType == EventType.Change && which is SelectYesNoInfo.YesButtonId or SelectYesNoInfo.NoButtonId)
         {
-            var ptr             = (SelectYesNoInfo)atkUnit;
-            var descriptionText = ptr.Description;
-            switch (which)
+            try
             {
-                case SelectYesNoInfo.YesButtonId:
-                    var yesText = ptr.YesText;
-                    _log.Verbose("Yes-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.", yesText,
-                        (ulong)atkUnit, descriptionText);
-                    YesnoSelected!.Invoke(atkUnit, true, yesText, descriptionText);
-                    break;
-                case SelectYesNoInfo.NoButtonId:
-                    var noText = ptr.NoText;
-                    _log.Verbose("No-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.", noText,
-                        (ulong)atkUnit, descriptionText);
-                    YesnoSelected!.Invoke(atkUnit, false, noText, descriptionText);
-                    break;
+                var ptr             = (SelectYesNoInfo)atkUnit;
+                var descriptionText = ptr.Description;
+                var yesOrNo         = which == SelectYesNoInfo.YesButtonId;
+                var buttonText      = yesOrNo ? ptr.YesText : ptr.NoText;
+                if (ShouldReport(atkUnit, which))
+                    deferred = () =>
+                    {
+                        _log.Verbose("{YesOrNo}-Button {ButtonText} selected on 0x{SelectYesnoPtr:X} with description {Description}.",
+                            yesOrNo ? "Yes" : "No", buttonText, (ulong)atkUnit, descriptionText);
+                        YesnoSelected?.Invoke(atkUnit, yesOrNo, buttonText, descriptionText);
+                    };
+            }
+            catch (Exception e)
+            {
+                LogDispatchFailureOnce("SelectYesno (reading)", e);
             }
         }
 
-        SelectYesNoHook!.Original(atkUnit, eventType, which, source, data);
+        SelectYesNoHook!.OriginalDisposeSafe(atkUnit, eventType, which, source, data);
+        InvokeDeferred(deferred, "SelectYesno");
+    }
+
+    // 只在遊戲主執行緒（hook 回呼）存取，不加鎖。
+    private readonly HashSet<string> _dispatchFailureLogged = [];
+
+    // 跑在遊戲主執行緒的 hook 回呼裡：訂閱者的例外穿回原生碼＝遊戲結束，所以在這裡攔下、每種只記一次。
+    private void InvokeDeferred(Action? deferred, string source)
+    {
+        if (deferred == null)
+            return;
+
+        try
+        {
+            deferred();
+        }
+        catch (Exception e)
+        {
+            LogDispatchFailureOnce(source, e);
+        }
+    }
+
+    private void LogDispatchFailureOnce(string source, Exception e)
+    {
+        if (_dispatchFailureLogged.Add(source))
+            _log.Error(e, "{Source} event dispatch threw; ignored (logged once per session for this kind).", source);
     }
 
     private static readonly ByteString SelectStringName = new("SelectString");
 
     private unsafe void SelectStringEventDetour(IntPtr atkUnit, EventType eventType, int which, IntPtr source, IntPtr data)
     {
+        Action? deferred = null;
+
         if (eventType == EventType.ListIndexChange && data != IntPtr.Zero)
         {
-            var owner = ((PopupMenu*)atkUnit)->Owner;
-            if (SelectStringName.EqualsNullTerminated(owner->Name))
+            try
             {
-                var ptr             = (IntPtr)owner;
-                var idx             = ((byte*)data)[0x10];
-                var renderer        = *(AtkComponentListItemRenderer**)data;
-                var descriptionText = ((SelectStringInfo)ptr).Description;
-                var itemText        = Helpers.TextNodeToString(renderer->AtkComponentButton.ButtonTextNode);
-                _log.Verbose("String {ButtonText} ({Which}) selected on 0x{SelectStringPtr:X} with description {Description}.", itemText,
-                    which, (ulong)ptr, descriptionText);
-                StringSelected!.Invoke(ptr, idx, itemText, descriptionText);
+                var owner = ((PopupMenu*)atkUnit)->Owner;
+                var idx   = (byte)((AtkEventData*)data)->ListItemData.SelectedIndex;
+                if (owner != null && SelectStringName.EqualsNullTerminated(owner->Name))
+                {
+                    var ptr              = (IntPtr)owner;
+                    var selectStringInfo = (SelectStringInfo) ptr;
+                    var descriptionText  = selectStringInfo.Description;
+                    var itemText         = selectStringInfo.ItemText(idx);
+                    if (ShouldReport(ptr, idx))
+                        deferred = () =>
+                        {
+                            _log.Verbose("String {ButtonText} ({Which}) selected on 0x{SelectStringPtr:X} with description {Description}.", itemText,
+                                which, (ulong)ptr, descriptionText);
+                            StringSelected?.Invoke(ptr, idx, itemText, descriptionText);
+                        };
+                }
+            }
+            catch (Exception e)
+            {
+                LogDispatchFailureOnce("SelectString (reading)", e);
             }
         }
 
-        SelectStringHook!.Original(atkUnit, eventType, which, source, data);
+        SelectStringHook!.OriginalDisposeSafe(atkUnit, eventType, which, source, data);
+        InvokeDeferred(deferred, "SelectString");
     }
 
 
     private void TalkUpdateDetour(IntPtr unit, IntPtr data)
     {
-        TalkUpdateHook!.Original(unit, data);
-        var ptr     = (TalkInfo)unit;
-        var speaker = ptr.Speaker;
-        var text    = ptr.Text;
-        _log.Verbose("Talk at 0x{Unit:X} updated - Speaker: {Speaker}\n{Text}", (ulong)unit, speaker, text);
-        TalkUpdated?.Invoke(unit, text, speaker);
+        TalkUpdateHook!.OriginalDisposeSafe(unit, data);
+        try
+        {
+            var ptr     = (TalkInfo)unit;
+            var speaker = ptr.Speaker;
+            var text    = ptr.Text;
+            _log.Verbose("Talk at 0x{Unit:X} updated - Speaker: {Speaker}\n{Text}", (ulong)unit, speaker, text);
+            TalkUpdated?.Invoke(unit, text, speaker);
+        }
+        catch (Exception e)
+        {
+            LogDispatchFailureOnce("TalkUpdated", e);
+        }
     }
 }

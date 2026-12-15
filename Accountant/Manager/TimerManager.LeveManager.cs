@@ -15,13 +15,14 @@ public partial class TimerManager
             => ConfigFlags.Enabled | ConfigFlags.LeveAllowances;
 
         private bool     _state;
-        private DateTime _nextLeveCheck = DateTime.MinValue;
 
         private readonly TaskTimers _tasks;
+        private readonly Poll       _poll;
 
         public LeveManager(TaskTimers tasks)
         {
             _tasks = tasks;
+            _poll  = new Poll(7931, "理符受理限額", "理符受理限額（QuestManager）：理符受理限額計時器不更新", UpdateLeves);
             SetState();
         }
 
@@ -42,7 +43,7 @@ public partial class TimerManager
                 return;
 
             _tasks.Reload();
-            Dalamud.Framework.Update += OnFrameworkLeve;
+            WhenStarted(() => Dalamud.Framework.Update += OnFrameworkLeve);
             _state                   =  true;
         }
 
@@ -51,7 +52,7 @@ public partial class TimerManager
             if (!_state)
                 return;
 
-            Dalamud.Framework.Update -= OnFrameworkLeve;
+            WhenStarted(() => Dalamud.Framework.Update -= OnFrameworkLeve);
             _state                   =  false;
         }
 
@@ -60,7 +61,7 @@ public partial class TimerManager
 
         private unsafe void UpdateLeves()
         {
-            if (Dalamud.ClientState.LocalPlayer == null)
+            if (Dalamud.Objects.LocalPlayer is not { } p)
                 return;
 
             var questManager = QuestManager.Instance();
@@ -68,20 +69,13 @@ public partial class TimerManager
                 return;
 
             var leves = questManager->NumLeveAllowances;
-            var player = new PlayerInfo(Dalamud.ClientState.LocalPlayer);
+            var player = PlayerInfo.FromLocalPlayer(p);
 
             if (_tasks!.AddOrUpdateLeves(player, leves))
                 _tasks.Save(player);
         }
 
         private void OnFrameworkLeve(IFramework _)
-        {
-            var now = DateTime.UtcNow;
-            if (_nextLeveCheck > now)
-                return;
-
-            UpdateLeves();
-            _nextLeveCheck = now.AddMilliseconds(7931);
-        }
+            => _poll.Tick();
     }
 }

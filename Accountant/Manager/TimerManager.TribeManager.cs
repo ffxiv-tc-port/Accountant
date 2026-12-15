@@ -15,14 +15,14 @@ public partial class TimerManager
             => ConfigFlags.Enabled | ConfigFlags.Tribes;
 
         private bool     _state;
-        private DateTime _nextTribeCheck = DateTime.MinValue;
 
         private readonly TaskTimers _tasks;
+        private readonly Poll       _poll;
 
         public TribeManager(TaskTimers tasks)
         {
-            Dalamud.Interop.InitializeFromAttributes(this);
             _tasks = tasks;
+            _poll  = new Poll(5535, "部族任務次數", "部族任務次數（QuestManager）：部族任務次數計時器不更新", UpdateTribes);
             SetState();
         }
 
@@ -43,7 +43,7 @@ public partial class TimerManager
                 return;
 
             _tasks.Reload();
-            Dalamud.Framework.Update += OnFrameworkTribe;
+            WhenStarted(() => Dalamud.Framework.Update += OnFrameworkTribe);
             _state                   =  true;
         }
 
@@ -52,7 +52,7 @@ public partial class TimerManager
             if (!_state)
                 return;
 
-            Dalamud.Framework.Update -= OnFrameworkTribe;
+            WhenStarted(() => Dalamud.Framework.Update -= OnFrameworkTribe);
             _state                   =  false;
         }
 
@@ -61,27 +61,20 @@ public partial class TimerManager
 
         private unsafe void UpdateTribes()
         {
-            if (Dalamud.ClientState.LocalPlayer == null)
+            if (Dalamud.Objects.LocalPlayer is not { } p)
                 return;
 
             var allowances = (int) QuestManager.Instance()->GetBeastTribeAllowance();
             if (allowances is < 0 or > Tribe.AllowanceCap)
                 return;
 
-            var player = new PlayerInfo(Dalamud.ClientState.LocalPlayer);
+            var player = PlayerInfo.FromLocalPlayer(p);
 
             if (_tasks!.AddOrUpdateTribes(player, allowances))
                 _tasks.Save(player);
         }
 
         private void OnFrameworkTribe(IFramework _)
-        {
-            var now = DateTime.UtcNow;
-            if (_nextTribeCheck > now)
-                return;
-
-            UpdateTribes();
-            _nextTribeCheck = now.AddMilliseconds(5535);
-        }
+            => _poll.Tick();
     }
 }

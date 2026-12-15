@@ -23,12 +23,13 @@ public partial class TimerManager
 
         private readonly IGameData  _gameData;
         private readonly TaskTimers _tasks;
-        private          DateTime   _nextMapCheck = DateTime.MinValue;
+        private readonly Poll       _poll;
 
         public MapManager(TaskTimers tasks)
         {
             _tasks    = tasks;
             _gameData = Accountant.GameData;
+            _poll     = new Poll(9173, "寶物地圖採集時間", "寶物地圖採集時間（UIState）：寶物地圖計時器不更新", UpdateMap);
             SetState();
         }
 
@@ -49,8 +50,11 @@ public partial class TimerManager
                 return;
 
             _tasks.Reload();
-            Dalamud.Chat.CheckMessageHandled += OnChatMap;
-            Dalamud.Framework.Update         += OnFrameworkMap;
+            WhenStarted(() =>
+            {
+                Dalamud.Chat.CheckMessageHandled += OnChatMap;
+                Dalamud.Framework.Update         += OnFrameworkMap;
+            });
             _state                           =  true;
         }
 
@@ -59,8 +63,11 @@ public partial class TimerManager
             if (!_state)
                 return;
 
-            Dalamud.Chat.CheckMessageHandled -= OnChatMap;
-            Dalamud.Framework.Update -= OnFrameworkMap;
+            WhenStarted(() =>
+            {
+                Dalamud.Chat.CheckMessageHandled -= OnChatMap;
+                Dalamud.Framework.Update         -= OnFrameworkMap;
+            });
             _state                   =  false;
         }
 
@@ -80,7 +87,7 @@ public partial class TimerManager
             if (_gameData.FindMap(item.ItemId) == null)
                 return;
 
-            var player = new PlayerInfo(Dalamud.ClientState.LocalPlayer!);
+            var player = new PlayerInfo(Dalamud.Objects.LocalPlayer!);
             if (_tasks!.AddOrUpdateMap(player, DateTime.UtcNow.AddHours(18)))
                 _tasks.Save(player);
         }
@@ -88,7 +95,7 @@ public partial class TimerManager
 
         private unsafe void UpdateMap()
         {
-            if (Dalamud.ClientState.LocalPlayer == null)
+            if (Dalamud.Objects.LocalPlayer is not { } p)
                 return;
 
             var uiState = UIState.Instance();
@@ -99,20 +106,13 @@ public partial class TimerManager
             if (time == DateTime.MaxValue || time == DateTime.MinValue)
                 return;
 
-            var player = new PlayerInfo(Dalamud.ClientState.LocalPlayer);
+            var player = PlayerInfo.FromLocalPlayer(p);
 
             if (_tasks!.AddOrUpdateMap(player, time))
                 _tasks.Save(player);
         }
 
         private void OnFrameworkMap(IFramework _)
-        {
-            var now = DateTime.UtcNow;
-            if (_nextMapCheck > now)
-                return;
-
-            UpdateMap();
-            _nextMapCheck = now.AddMilliseconds(9173);
-        }
+            => _poll.Tick();
     }
 }

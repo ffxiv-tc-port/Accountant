@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Accountant.Util;
 using Dalamud.Logging;
 using Newtonsoft.Json;
 
@@ -32,6 +35,24 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
     {
         var path = Path.Combine(Dalamud.PluginInterface.ConfigDirectory.FullName, folderName);
         return Directory.CreateDirectory(path);
+    }
+
+    private DirectoryInfo? _folderForCheck;
+
+    // 只給 ConfigSync 的定期檢查用（在執行緒池上，同一時間只有一輪）。路徑＝插件設定目錄＋固定子資料夾名，插件存活期間不變；
+    // 資料夾還在就沿用（Refresh 重讀屬性，判斷與 CreateDirectory 對既有資料夾的判斷相同），不在才照舊走 CreateFolder。
+    // CreateFolder 擲例外時不快取，下次照樣重試。
+    internal DirectoryInfo FolderForCheck()
+    {
+        var dir = _folderForCheck;
+        if (dir != null)
+        {
+            dir.Refresh();
+            if (dir.Exists)
+                return dir;
+        }
+
+        return _folderForCheck = CreateFolder();
     }
 
     protected virtual string FolderName
@@ -118,10 +139,7 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
                     if (ident.Valid())
                         InternalData[ident] = info;
                     else
-                    {
-                        Dalamud.Log.Error($"{ParseError}:\nIdentifier was not valid.");
-                        file.Delete();
-                    }
+                        ReportInvalidIdentifier(file);
                 }
                 catch (Exception e)
                 {
@@ -135,5 +153,72 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
         }
         Invoke();
         FileChangeTime = DateTime.UtcNow.AddMilliseconds(500);
+    }
+
+    private int _invalidIdentifierReported;
+
+    // 識別資訊判無效（例：伺服器清單讀錯、改版換了欄位）時只略過、不刪檔：判斷錯了檔案也還在，修好就讀得回來。
+    // 刪除只走使用者在設定視窗按的 Remove／DeleteFile。每個資料夾每次載入只記一行（Reload 與背景 ReloadAsync 共用）。
+    private void ReportInvalidIdentifier(FileInfo file)
+    {
+        if (Interlocked.Exchange(ref _invalidIdentifierReported, 1) == 0)
+            Dalamud.Log.Error($"{ParseError}:\nIdentifier was not valid in {file.Name}; the file is kept and skipped (further invalid files in {FolderName} are skipped silently).");
+    }
+
+    private readonly ReloadGate _reloadGate = new($"the {typeof(TInfo).Name} timers");
+
+    // Same as Reload(), but for callers on the framework thread that only need to pick up externally-made
+    // changes (ConfigSync's periodic mtime check, e.g. a sibling multiboxed instance writing to the same
+    // shared config folder). Cost scales with how many timers of this kind are saved, so the file I/O +
+    // JSON parsing runs on a background thread; InternalData is mutated only on the framework thread
+    // afterwards to avoid racing any UI code enumerating Data mid-reload.
+    public void ReloadAsync()
+    {
+        var before = FileChangeTime;
+        _reloadGate.Run(() =>
+        {
+            var loaded = new Dictionary<TIdent, TInfo>();
+            try
+            {
+                var folder = CreateFolder(FolderName);
+                foreach (var file in folder.EnumerateFiles("*.json"))
+                {
+                    try
+                    {
+                        var data          = File.ReadAllText(file.FullName);
+                        var (ident, info) = JsonConvert.DeserializeObject<(TIdent, TInfo)>(data);
+                        if (ident.Valid())
+                            loaded[ident] = info;
+                        else
+                            ReportInvalidIdentifier(file);
+                    }
+                    catch (Exception e)
+                    {
+                        Dalamud.Log.Error($"{ParseError}:\n{e}");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Dalamud.Log.Error($"{LoadError}:\n{e}");
+            }
+
+            return loaded;
+        }, loaded =>
+        {
+            // 讀檔途中自己又存過（或重載過）：讀到的可能是舊版，不拿它蓋掉記憶體；時間戳歸零，下一輪檢查再讀一次。
+            if (FileChangeTime != before)
+            {
+                FileChangeTime = DateTime.MinValue;
+                return;
+            }
+
+            InternalData.Clear();
+            foreach (var (ident, info) in loaded)
+                InternalData[ident] = info;
+
+            Invoke();
+            FileChangeTime = DateTime.UtcNow.AddMilliseconds(500);
+        });
     }
 }

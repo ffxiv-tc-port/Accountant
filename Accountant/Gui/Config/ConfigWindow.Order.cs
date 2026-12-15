@@ -4,7 +4,7 @@ using System.Linq;
 using Accountant.Gui.Helper;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 
 namespace Accountant.Gui.Config;
 
@@ -25,32 +25,34 @@ public partial class ConfigWindow
     }
 
     private static unsafe bool IsDropping(string name)
-        => ImGui.AcceptDragDropPayload(name).NativePtr != null;
+        => ImGui.AcceptDragDropPayload(name).Handle != null;
 
     private void DrawOrderNamesTab()
     {
-        if (!ImGui.BeginTabItem("Order##AccountantTabs"))
+        if (!ImGui.BeginTabItem($"{Loc.T("Order")}##AccountantTabs"))
             return;
 
         using var raii = ImGuiRaii.DeferredEnd(ImGui.EndTabItem);
 
-        if (!ImGui.BeginChild("##OrderTab"))
-            return;
-
+        // BeginChild 回 false 也要 EndChild（ImGui 規定），所以先登記再判斷。
+        var child = ImGui.BeginChild("##OrderTab");
         raii.Push(ImGui.EndChild);
-
-        using var ids = ImGuiRaii.PushId("Order");
+        if (!child)
+            return;
 
         if (!ImGui.BeginTable(string.Empty, 3))
             return;
 
         raii.Push(ImGui.EndTable);
 
-        ImGui.TableSetupColumn("##",       ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
-        ImGui.TableSetupColumn("Priority", ImGuiTableColumnFlags.WidthFixed, 150 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Name",     ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableHeadersRow();
+        // 在表格裡面推 ID：using 的釋放順序是後宣告先釋放，PopID 才會落在 EndTable 之前、同一個表格範圍內。
+        using var ids = ImGuiRaii.PushId("Order");
+
         ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn("##",              ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().FrameBorderSize);
+        ImGui.TableSetupColumn(Loc.T("Priority"), ImGuiTableColumnFlags.WidthFixed, UiScale.Px(150));
+        ImGui.TableSetupColumn(Loc.T("Name"),     ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableHeadersRow();
 
         BuildCache();
 
@@ -68,7 +70,7 @@ public partial class ConfigWindow
             font.Pop();
             ImGui.TableNextColumn();
             ImGui.SetNextItemWidth(-1);
-            if (ImGui.InputInt(string.Empty, ref priority, 0, 0, ImGuiInputTextFlags.EnterReturnsTrue) && priority != _priorityCache[i].Item1)
+            if (ImGui.InputInt(string.Empty, ref priority, 0, 0, flags: ImGuiInputTextFlags.EnterReturnsTrue) && priority != _priorityCache[i].Item1)
             {
                 change      = i;
                 newPriority = priority;
@@ -79,32 +81,37 @@ public partial class ConfigWindow
 
             if (ImGui.BeginDragDropSource())
             {
-                ImGui.SetDragDropPayload("Priority", IntPtr.Zero, 0);
+                ImGui.SetDragDropPayload("Priority", [], ImGuiCond.None);
                 _dragDropSource = i;
                 ImGui.EndDragDropSource();
             }
 
-            if (ImGui.BeginDragDropTarget() && _dragDropSource >= 0 && IsDropping("Priority"))
+            // BeginDragDropTarget 回 true 就一定要 End，懸停還沒放開（IsDropping 為 false）時也一樣。
+            if (ImGui.BeginDragDropTarget())
             {
-                if (i < _dragDropSource)
+                if (_dragDropSource >= 0 && IsDropping("Priority"))
                 {
-                    change = _dragDropSource;
-                    if (i == 0)
-                        newPriority = priority + 100;
-                    else
-                        newPriority = (priority + _priorityCache[i - 1].Item1) / 2;
-                }
-                else if (i > _dragDropSource)
-                {
-                    change = _dragDropSource;
-                    if (i == _priorityCache.Count - 1)
-                        newPriority = priority - 100;
-                    else
-                        newPriority = (priority + _priorityCache[i + 1].Item1) / 2;
+                    if (i < _dragDropSource)
+                    {
+                        change = _dragDropSource;
+                        if (i == 0)
+                            newPriority = priority + 100;
+                        else
+                            newPriority = (priority + _priorityCache[i - 1].Item1) / 2;
+                    }
+                    else if (i > _dragDropSource)
+                    {
+                        change = _dragDropSource;
+                        if (i == _priorityCache.Count - 1)
+                            newPriority = priority - 100;
+                        else
+                            newPriority = (priority + _priorityCache[i + 1].Item1) / 2;
+                    }
+
+                    _dragDropSource = -1;
                 }
 
                 ImGui.EndDragDropTarget();
-                _dragDropSource = -1;
             }
 
             ids.Pop();
@@ -141,6 +148,6 @@ public partial class ConfigWindow
         ImGui.InputInt("##newPriority", ref _newPriority, 0, 0);
         ImGui.TableNextColumn();
         ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##name", "New Priority Name...", ref _newPriorityName, 48);
+        ImGui.InputTextWithHint("##name", Loc.T("New Priority Name..."), ref _newPriorityName, 48);
     }
 }

@@ -8,7 +8,7 @@ internal partial class AddonWatcherBase
     public void SubscribeYesnoSelected(ReceiveSelectYesnoDelegate del)
     {
         YesnoSelected += del;
-        if (!SelectYesNoHook!.IsEnabled)
+        if (SelectYesNoHook is { IsEnabled: false })
             SelectYesNoHook.Enable();
     }
 
@@ -16,7 +16,7 @@ internal partial class AddonWatcherBase
     {
         YesnoSelected -= del;
         if (YesnoSelected == null)
-            SelectYesNoHook!.Disable();
+            SelectYesNoHook?.Disable();
     }
 
     public void SubscribeOnceYesnoSelected(ReceiveSelectYesnoDelegate del)
@@ -33,7 +33,7 @@ internal partial class AddonWatcherBase
     public void SubscribeStringSelected(ReceiveSelectStringDelegate del)
     {
         StringSelected += del;
-        if (!SelectStringHook!.IsEnabled)
+        if (SelectStringHook is { IsEnabled: false })
             SelectStringHook.Enable();
     }
 
@@ -41,7 +41,7 @@ internal partial class AddonWatcherBase
     {
         StringSelected -= del;
         if (StringSelected == null)
-            SelectStringHook!.Disable();
+            SelectStringHook?.Disable();
     }
 
     public void SubscribeOnceStringSelected(ReceiveSelectStringDelegate del)
@@ -56,88 +56,10 @@ internal partial class AddonWatcherBase
     }
 
 
-    public void SubscribeSelectStringSetup(SelectStringSetupDelegate del)
-    {
-        SelectStringSetup += del;
-        if (!SelectStringSetupHook!.IsEnabled)
-            SelectStringSetupHook.Enable();
-    }
-
-    public void UnsubscribeSelectStringSetup(SelectStringSetupDelegate del)
-    {
-        SelectStringSetup -= del;
-        if (SelectStringSetup == null)
-            SelectStringSetupHook!.Disable();
-    }
-
-    public void SubscribeOnceSelectStringSetup(SelectStringSetupDelegate del)
-    {
-        void NewDel(IntPtr unit, SeString description, SeString[] options)
-        {
-            del(unit, description, options);
-            UnsubscribeSelectStringSetup(NewDel);
-        }
-
-        SubscribeSelectStringSetup(NewDel);
-    }
-
-
-    public void SubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-    {
-        SelectYesnoSetup += del;
-        if (!SelectYesnoSetupHook!.IsEnabled)
-            SelectYesnoSetupHook.Enable();
-    }
-
-    public void UnsubscribeSelectYesnoSetup(SelectYesnoSetupDelegate del)
-    {
-        SelectYesnoSetup -= del;
-        if (SelectYesnoSetup == null)
-            SelectYesnoSetupHook!.Disable();
-    }
-
-    public void SubscribeOnceSelectYesnoSetup(SelectYesnoSetupDelegate del)
-    {
-        void NewDel(IntPtr unit, SeString description, SeString yesButton, SeString noButton)
-        {
-            del(unit, description, yesButton, noButton);
-            UnsubscribeSelectYesnoSetup(NewDel);
-        }
-
-        SubscribeSelectYesnoSetup(NewDel);
-    }
-
-
-    public void SubscribeJournalResultSetup(JournalResultSetupDelegate del)
-    {
-        JournalResultSetup += del;
-        if (!JournalResultSetupHook!.IsEnabled)
-            JournalResultSetupHook.Enable();
-    }
-
-    public void UnsubscribeJournalResultSetup(JournalResultSetupDelegate del)
-    {
-        JournalResultSetup -= del;
-        if (JournalResultSetup == null)
-            JournalResultSetupHook!.Disable();
-    }
-
-    public void SubscribeOnceJournalResultSetup(JournalResultSetupDelegate del)
-    {
-        void NewDel(IntPtr unit, SeString questName)
-        {
-            del(unit, questName);
-            UnsubscribeJournalResultSetup(NewDel);
-        }
-
-        SubscribeJournalResultSetup(NewDel);
-    }
-
-
     public void SubscribeLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
     {
         LotteryWeeklyRewardListSetup += del;
-        if (!LotteryWeeklyRewardListSetupHook!.IsEnabled)
+        if (LotteryWeeklyRewardListSetupHook is { IsEnabled: false })
             LotteryWeeklyRewardListSetupHook.Enable();
     }
 
@@ -145,7 +67,7 @@ internal partial class AddonWatcherBase
     {
         LotteryWeeklyRewardListSetup -= del;
         if (LotteryWeeklyRewardListSetup == null)
-            LotteryWeeklyRewardListSetupHook!.Disable();
+            LotteryWeeklyRewardListSetupHook?.Disable();
     }
 
     public void SubscribeOnceLotteryWeeklyRewardListSetup(LotteryWeeklyRewardListSetupDelegate del)
@@ -163,7 +85,7 @@ internal partial class AddonWatcherBase
     public void SubscribeTalkUpdate(TalkUpdateDelegate del)
     {
         TalkUpdated += del;
-        if (!TalkUpdateHook!.IsEnabled)
+        if (TalkUpdateHook is { IsEnabled: false })
             TalkUpdateHook.Enable();
     }
 
@@ -171,7 +93,7 @@ internal partial class AddonWatcherBase
     {
         TalkUpdated -= del;
         if (TalkUpdated == null)
-            TalkUpdateHook!.Disable();
+            TalkUpdateHook?.Disable();
     }
 
     public void SubscribeOnceTalkUpdate(TalkUpdateDelegate del)

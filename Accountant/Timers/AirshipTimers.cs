@@ -49,6 +49,30 @@ public sealed class AirshipTimers : TimersBase<FreeCompanyInfo, MachineInfo[]>
         return true;
     }
 
+    public FreeCompanyInfo? UpdateArrivalFromExternal(FreeCompanyInfo scopedCompany, string vesselName, System.DateTime arrival)
+    {
+        foreach (var (company, machines) in InternalData)
+        {
+            if (!company.Equals(scopedCompany))
+                continue;
+
+            for (var i = 0; i < machines.Length; ++i)
+            {
+                if (machines[i].Type != MachineType.Airship || machines[i].Name != vesselName)
+                    continue;
+
+                if (Helpers.DateTimeClose(machines[i].Arrival, arrival))
+                    return null;
+
+                machines[i].Arrival = arrival;
+                Invoke();
+                return company;
+            }
+        }
+
+        return null;
+    }
+
     public bool ClearAirship(FreeCompanyInfo company, byte slot)
     {
         if (slot >= MachineInfo.MaxSlots)

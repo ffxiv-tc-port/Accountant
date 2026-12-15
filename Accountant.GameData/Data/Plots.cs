@@ -53,6 +53,19 @@ public class Plots
         _empyreumData     = sheet.GetRow(4).LandSet.Select(b => (PlotSize)b.PlotSize).ToArray();
     }
 
+    private Plots()
+    {
+        _mistData         = [];
+        _lavenderBedsData = [];
+        _gobletData       = [];
+        _shiroganeData    = [];
+        _empyreumData     = [];
+    }
+
+    // 讀表失敗時的替代：每區 0 個區劃＝沒有任何區劃有效（作物與拆除追蹤略過，不刪檔）。
+    internal static Plots Empty()
+        => new();
+
     private readonly PlotSize[] _mistData;
     private readonly PlotSize[] _lavenderBedsData;
     private readonly PlotSize[] _gobletData;

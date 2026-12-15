@@ -41,7 +41,7 @@ public struct FreeCompanyInfo : IEquatable<FreeCompanyInfo>, ITimerIdentifier
     public string CastedName
         => $"{Name}{(char)ServerId}";
 
-    public static PlayerInfo FromCastedName(string castedName)
+    public static FreeCompanyInfo FromCastedName(string castedName)
         => new(castedName[..^1], castedName[^1]);
 
     public override bool Equals(object? obj)
