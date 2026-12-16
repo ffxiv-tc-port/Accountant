@@ -226,15 +226,19 @@ public class FreeCompanyStorage
     // 定期檢查之前登入、認到新公會就會存檔 ⇒ 先備份原檔。
     public static FreeCompanyStorage Load()
     {
+        // 路徑只取一次：例外若出在取設定目錄，catch 再取會再擲一次。
+        string? path = null;
         try
         {
+            path = FileInfo.FullName;
             return Read() ?? CreateNew();
         }
         catch (Exception e)
         {
             Dalamud.Log.Error($"Could not read free company storage data:\n{e}");
-            ConfigFileSafety.BackupUnreadable(FileInfo.FullName, $"讀取失敗（{e.GetType().Name}），先當成沒有公會資料",
-                $"之後認到公會或角色時，會用目前的資料整份覆寫 {FileName}。", m => Dalamud.Log.Information("{Message:l}", m));
+            if (path != null)
+                ConfigFileSafety.BackupUnreadable(path, $"讀取失敗（{e.GetType().Name}），先當成沒有公會資料",
+                    $"之後認到公會或角色時，會用目前的資料整份覆寫 {FileName}。", m => Dalamud.Log.Information("{Message:l}", m));
             return new FreeCompanyStorage { LastChangeTime = DateTime.MinValue };
         }
     }
