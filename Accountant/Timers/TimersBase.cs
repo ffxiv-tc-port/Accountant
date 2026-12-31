@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Accountant.Util;
 using Dalamud.Logging;
+using Dalamud.Utility;
 using Newtonsoft.Json;
 
 namespace Accountant.Timers;
@@ -74,7 +75,7 @@ public class TimersBase<TIdent, TInfo> : ITimers<TIdent, TInfo>
             var dir      = CreateFolder();
             var fileName = Path.Combine(dir.FullName, $"{ident.IdentifierHash():X8}.json");
             var data     = JsonConvert.SerializeObject((ident, info), Formatting.Indented);
-            File.WriteAllText(fileName, data);
+            FilesystemUtil.WriteAllTextSafe(fileName, data);
             FileChangeTime = DateTime.UtcNow.AddMilliseconds(500);
         }
         catch (Exception e)
